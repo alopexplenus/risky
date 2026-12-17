@@ -80,8 +80,17 @@ class SpecialistAgent:
 
     def run(self, question: str, subtask: Subtask) -> SpecialistReport:
         user = f"<question>\n{question}\n</question>\n\nYour assignment from the planner:\n{subtask.instructions}"
-        data = self.llm.complete_json(name=self.name, system=self.system_prompt(), user=user, schema=self.schema())
+        data = self.llm.complete_json(
+            name=self.name, system=self.system_prompt(), user=user, schema=self.schema(), check=self.check
+        )
         return self.parse(data)
+
+    @staticmethod
+    def check(data: dict[str, Any]) -> str | None:
+        """Quality check used for escalation: a specialist must report at least one risk."""
+        if not any(r.get("title", "").strip() for r in data.get("risks", [])):
+            return "no risks reported"
+        return None
 
     def parse(self, data: dict[str, Any]) -> SpecialistReport:
         risks = [

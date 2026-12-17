@@ -5,7 +5,7 @@ import re
 import pytest
 
 from risky.agents import DOMAINS, PlannerAgent, SpecialistAgent, SynthesizerAgent
-from risky.llm import LLMError
+from risky.llm import FatalAPIError, LLMError
 from risky.orchestrator import AnalysisError, Orchestrator
 
 PLAN = {
@@ -51,7 +51,7 @@ class FakeLLM:
         self.responses = responses  # name -> dict | Exception
         self.calls: list[tuple[str, str]] = []
 
-    def complete_json(self, *, name, system, user, schema):
+    def complete_json(self, *, name, system, user, schema, check=None):
         self.calls.append((name, user))
         resp = self.responses[name]
         if isinstance(resp, Exception):
@@ -149,3 +149,17 @@ def test_all_agent_schemas_satisfy_strict_structured_output_rules():
     schemas += [SpecialistAgent(llm, d).schema() for d in DOMAINS.values()]
     for schema in schemas:
         _assert_strict(schema)
+
+
+def test_fatal_api_error_in_planner_aborts_without_further_calls():
+    llm = FakeLLM(default_responses(planner=FatalAPIError("authentication failed")))
+    with pytest.raises(FatalAPIError):
+        Orchestrator(llm).run("q")
+    assert [name for name, _ in llm.calls] == ["planner"]
+
+
+def test_fatal_api_error_in_specialist_aborts_instead_of_degrading():
+    llm = FakeLLM(default_responses(specialist_security=FatalAPIError("model or endpoint not found")))
+    with pytest.raises(FatalAPIError):
+        Orchestrator(llm).run("q")
+    assert "synthesizer" not in [name for name, _ in llm.calls]

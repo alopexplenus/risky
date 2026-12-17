@@ -48,8 +48,16 @@ class PlannerAgent:
             system=self.system_prompt(),
             user=f"<question>\n{question}\n</question>",
             schema=self.schema(),
+            check=self.check,
         )
         return self.parse(data, question)
+
+    @staticmethod
+    def check(data: dict[str, Any]) -> str | None:
+        """Quality check used for escalation: an in-scope plan must delegate to a known specialist."""
+        if data.get("in_scope") and not any(st.get("domain") in DOMAINS for st in data.get("subtasks", [])):
+            return "in-scope plan without usable subtasks"
+        return None
 
     @staticmethod
     def parse(data: dict[str, Any], question: str) -> Plan:

@@ -71,8 +71,24 @@ class SynthesizerAgent:
             for r in reports
         ]
         user = f"<question>\n{question}\n</question>\n\nSpecialist findings (JSON):\n{json.dumps(findings, indent=1)}"
-        data = self.llm.complete_json(name=self.name, system=self.system_prompt(), user=user, schema=self.schema())
+        data = self.llm.complete_json(
+            name=self.name, system=self.system_prompt(), user=user, schema=self.schema(), check=self.check
+        )
         return self.parse(data)
+
+    @staticmethod
+    def check(data: dict[str, Any]) -> str | None:
+        """Quality check used for escalation: non-empty result with consistent cross-references."""
+        key_risks = data.get("key_risks", [])
+        if not key_risks:
+            return "no key risks"
+        if not data.get("summary", "").strip():
+            return "empty summary"
+        n = min(len(key_risks), MAX_KEY_RISKS)
+        for m in data.get("mitigations", []):
+            if not m.get("addresses") or any(not isinstance(i, int) or not 1 <= i <= n for i in m["addresses"]):
+                return f"mitigation {m.get('action', '')[:40]!r} has missing or unknown key-risk references"
+        return None
 
     @staticmethod
     def parse(data: dict[str, Any]) -> FinalReport:

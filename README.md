@@ -57,6 +57,8 @@ Configuration is read from environment variables. A `.env` file in the working d
 | `OPENAI_API_KEY` | (required) | OpenAI API key |
 | `RISKY_MODEL` | `gpt-5.4-mini` | Model used by all agents |
 | `RISKY_TIMEOUT` | `90` | Per-request timeout in seconds |
+| `RISKY_ESCALATION_MODEL` | (unset: escalation off) | Heavier model that retries a call once when the primary model's output is unusable or fails the agent's quality check |
+| `RISKY_MAX_ESCALATIONS` | `3` | Maximum escalated calls per run |
 
 ## Usage
 
@@ -70,7 +72,7 @@ uv run risky --verbose "..." 2> trace.log > report.md
 - **stderr:** warnings and errors. With `--verbose` it also shows the plan, each specialist's findings with their own diagram, token usage per call, and the synthesizer's merge/conflict decisions.
 - **Exit codes:** `0` OK (or the question was out of scope), `1` runtime error, `2` usage error (empty or over 4,000 characters).
 
-A run makes at most 5 LLM calls and takes about 30 s. With the default model it uses about 10k tokens.
+A run makes at most 5 calls to the primary model and takes about 30 s. With the default model it uses about 10k tokens. With escalation enabled, up to `RISKY_MAX_ESCALATIONS` calls may additionally go to the heavier model; each one is logged to stderr with its reason (see SPEC §6.1).
 
 ## Tests
 
@@ -89,9 +91,10 @@ The tests run without network access or an API key. A scripted fake LLM stands i
 
 | Limitation | Handling |
 |---|---|
-| Malformed or off-schema output | Strict Structured Outputs, plus validation and normalization at parse time |
+| Malformed or off-schema output | Strict Structured Outputs, plus validation and normalization at parse time; optional one-time escalation to a heavier model |
+| Plausible but empty or inconsistent output | Deterministic per-agent quality checks (e.g. no risks, dangling references) trigger escalation when enabled |
 | Hallucinated or generic risks | Specialists must be specific to the initiative and record assumptions as open questions; the synthesizer must stay grounded in the findings |
 | Inconsistent assessments across agents | One synthesis step with an explicit "prefer the cautious view, log the decision" rule |
 | Prompt injection via the question | Question wrapped in delimiters and treated as data in every system prompt (mitigated, not guaranteed) |
-| Transient API errors and cost | SDK retries (2, with backoff), per-request timeout, input length cap, fixed number of calls |
+| Transient API errors and cost | SDK retries (2, with backoff), per-request timeout, input length cap, fixed number of calls, capped escalations |
 | Non-determinism | Accepted. Tests assert structure and behaviour, not wording |

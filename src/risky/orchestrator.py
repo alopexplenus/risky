@@ -85,8 +85,19 @@ class Orchestrator:
 def analyze(question: str) -> str:
     """Default CLI handler: build the real LLM client and run the pipeline."""
     from risky.config import load_config
-    from risky.llm import OpenAILLM
+    from risky.llm import EscalatingLLM, OpenAILLM
 
     cfg = load_config()
-    log.debug("model: %s", cfg.model)
-    return Orchestrator(OpenAILLM(cfg.api_key, cfg.model, cfg.timeout_s)).run(question)
+    primary = OpenAILLM(cfg.api_key, cfg.model, cfg.timeout_s)
+    fallback = OpenAILLM(cfg.api_key, cfg.escalation_model, cfg.timeout_s) if cfg.escalation_model else None
+    log.debug(
+        "model: %s; escalation: %s",
+        cfg.model,
+        f"{cfg.escalation_model} (max {cfg.max_escalations}/run)" if fallback else "off",
+    )
+    # A fresh EscalatingLLM per run, so the escalation budget is per run.
+    llm = EscalatingLLM(primary, fallback, cfg.max_escalations)
+    result = Orchestrator(llm).run(question)
+    if llm.escalations:
+        log.debug("escalated calls: %s", ", ".join(name for name, _ in llm.escalations))
+    return result
