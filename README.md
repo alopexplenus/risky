@@ -2,7 +2,7 @@
 
 `risky` is a framework-less Python CLI. A planner, three domain specialists and a synthesizer work together to turn a business question into a structured risk analysis with four chapters: Summary, Key Risks, Recommended Mitigations, Open Questions. It includes a Mermaid risk → mitigation diagram.
 
-See [`SPEC.md`](SPEC.md) for the full specification and [`examples/document-review.md`](examples/document-review.md) for a real output.
+See [`SPEC.md`](SPEC.md) for the full specification and [Examples](#examples) for real outputs.
 
 ## Agent constellation
 
@@ -74,6 +74,34 @@ uv run risky --verbose "..." 2> trace.log > report.md
 
 A run makes at most 5 calls to the primary model and takes about 30 s. With the default model it uses about 10k tokens. With escalation enabled, up to `RISKY_MAX_ESCALATIONS` calls may additionally go to the heavier model; each one is logged to stderr with its reason (see SPEC §6.1).
 
+## Examples
+
+Real outputs for the five inputs in [`cases/`](cases/). Runs used `gpt-5.4-mini` with escalation to `gpt-5.4`, capped at 2 calls per run. Each example shows the input, which calls used the heavier model and why, the report with its risk → mitigation diagram, and, collapsed, the plan and each specialist's findings with their own diagrams.
+
+| Example | Situation | Heavier model used for |
+|---|---|---|
+| [Document review assistant](examples/01-document-review-assistant.md) | The reference question: an internal AI assistant for document review | none |
+| [Self-hosted CI runners](examples/02-self-hosted-ci-runners.md) | Moving CI from GitHub-hosted runners to Kubernetes | none |
+| [Employee activity monitoring](examples/03-employee-activity-monitoring.md) | AI "focus" scores for remote staff in Germany; works council, internal conflict | security, adoption |
+| [Patient triage chatbot](examples/04-patient-triage-chatbot.md) | Symptom triage with health-record access on a US-hosted LLM | security |
+| [AI-assisted redundancy selection](examples/05-ai-assisted-redundancy-selection.md) | Ranking employees for layoffs, explicitly flagged as controversial | security, adoption |
+
+### Live runs (local only, not in CI)
+
+Both commands call the real OpenAI API with the key from `.env` and cost money (a full run of the five cases takes about 3 minutes).
+
+```sh
+# Run the five cases against the real API and check each report's structure; writes nothing
+RISKY_ESCALATION_MODEL=gpt-5.4 uv run pytest tests/test_cases.py --live
+
+# Same, and (re)write examples/NN-*.md from the results, for review and commit
+RISKY_ESCALATION_MODEL=gpt-5.4 uv run pytest tests/test_cases.py --write-examples
+```
+
+Without `RISKY_ESCALATION_MODEL`, everything runs on the primary model and the "heavier model" column above won't be reproduced.
+
+**Live tests are deliberately not part of CI.** The workflow runs plain `uv run pytest`, which skips them; CI has no API key and must not spend the shared budget. Answers also differ from run to run, so a live run is a manual check rather than a reliable gate. As a safeguard, `tests/conftest.py` refuses `--live` and `--write-examples` when the `CI` environment variable is set (GitHub Actions sets it).
+
 ## Tests
 
 ```sh
@@ -82,7 +110,7 @@ uv run ruff check . && uv run ruff format --check .   # lint + formatting
 uv run mypy                                          # strict type checking (src), relaxed for tests
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push to `main` and on pull requests.
+GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push to `main` and on pull requests. CI never runs the live tests (see [Live runs](#live-runs-local-only-not-in-ci)).
 
 The tests run without network access or an API key. A scripted fake LLM stands in for the model. They cover the CLI contract, the order of the report chapters, specialist isolation, all degraded paths (planner failure, specialist failure, out-of-scope question, bad references), Mermaid sanitization, and a check that every agent's JSON schema meets the strict Structured Outputs rules.
 

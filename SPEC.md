@@ -142,7 +142,7 @@ The report uses exactly these Markdown chapters, in this order:
 
 - Tests run without network access or an API key. A scripted fake LLM stands in for the model.
 - They cover the CLI contract (input sources, stdout/stderr separation, exit codes), the order of the four chapters, specialist isolation, every degraded path in §8, escalation triggers, budget and thread safety (§6.1), configuration parsing, sanitization of Mermaid output, and a check that every agent schema meets the strict Structured Outputs rules.
-- Answer quality is not asserted automatically. A real example run is kept in `examples/`.
+- Answer quality is not asserted automatically. Five example inputs live in `cases/`. Opt-in live tests (`--live`) run them against the real API and check the report structure, and `--write-examples` also writes the results to `examples/`, which are committed. By default, tests make no API calls and write no files. Live tests are local-only: CI runs plain `pytest`, and the live options are refused when the `CI` environment variable is set.
 
 ## 10. Known limitations
 

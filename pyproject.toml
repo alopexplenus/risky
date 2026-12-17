@@ -24,10 +24,12 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["live: calls the real OpenAI API; skipped unless --live or --write-examples is given"]
 
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+extend-exclude = ["mystuff"]  # private notes, not part of the project
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

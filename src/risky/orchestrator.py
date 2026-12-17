@@ -8,13 +8,30 @@ overlap resolution an explicit, single step.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from risky.agents import DOMAINS, PlannerAgent, SpecialistAgent, SynthesizerAgent
 from risky.llm import LLM, LLMError
-from risky.models import Plan, SpecialistReport, Subtask
+from risky.models import FinalReport, Plan, SpecialistReport, Subtask
 from risky.report import render_final, render_specialist
 
+if TYPE_CHECKING:
+    from risky.config import Config
+    from risky.llm import EscalatingLLM
+
 log = logging.getLogger(__name__)
+
+
+@dataclass
+class RunResult:
+    """Everything a run produced; `markdown` is what the CLI prints."""
+
+    markdown: str
+    plan: Plan
+    reports: list[SpecialistReport] = field(default_factory=list)
+    failures: dict[str, str] = field(default_factory=dict)
+    final: FinalReport | None = None  # None when the question was out of scope
 
 
 class AnalysisError(RuntimeError):
@@ -28,10 +45,13 @@ class Orchestrator:
         self.synthesizer = SynthesizerAgent(llm)
 
     def run(self, question: str) -> str:
+        return self.run_detailed(question).markdown
+
+    def run_detailed(self, question: str) -> RunResult:
         plan = self._plan(question)
         if not plan.in_scope:
             reason = plan.rejection_reason or "it does not describe an initiative whose risks can be analyzed"
-            return f"This question is out of scope for a risk analysis: {reason}\n"
+            return RunResult(f"This question is out of scope for a risk analysis: {reason}\n", plan)
 
         reports, failures = self._run_specialists(plan)
         if not reports:
@@ -46,7 +66,7 @@ class Orchestrator:
         final.notes += [
             f"The {DOMAINS[d].title} analysis failed, so this report does not cover that domain." for d in failures
         ]
-        return render_final(final)
+        return RunResult(render_final(final), plan, reports, failures, final)
 
     def _plan(self, question: str) -> Plan:
         try:
@@ -82,12 +102,10 @@ class Orchestrator:
         return reports, failures
 
 
-def analyze(question: str) -> str:
-    """Default CLI handler: build the real LLM client and run the pipeline."""
-    from risky.config import load_config
+def build_llm(cfg: "Config") -> "EscalatingLLM":
+    """Real OpenAI clients wrapped for escalation. Build one per run: the escalation budget is per instance."""
     from risky.llm import EscalatingLLM, OpenAILLM
 
-    cfg = load_config()
     primary = OpenAILLM(cfg.api_key, cfg.model, cfg.timeout_s)
     fallback = OpenAILLM(cfg.api_key, cfg.escalation_model, cfg.timeout_s) if cfg.escalation_model else None
     log.debug(
@@ -95,8 +113,14 @@ def analyze(question: str) -> str:
         cfg.model,
         f"{cfg.escalation_model} (max {cfg.max_escalations}/run)" if fallback else "off",
     )
-    # A fresh EscalatingLLM per run, so the escalation budget is per run.
-    llm = EscalatingLLM(primary, fallback, cfg.max_escalations)
+    return EscalatingLLM(primary, fallback, cfg.max_escalations)
+
+
+def analyze(question: str) -> str:
+    """Default CLI handler: build the real LLM client and run the pipeline."""
+    from risky.config import load_config
+
+    llm = build_llm(load_config())
     result = Orchestrator(llm).run(question)
     if llm.escalations:
         log.debug("escalated calls: %s", ", ".join(name for name, _ in llm.escalations))

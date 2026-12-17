@@ -11,11 +11,12 @@ uv run pytest                             # offline, no API key needed
 uv run pytest tests/test_orchestrator.py::test_planner_failure_falls_back_to_all_specialists
 uv run ruff check . && uv run ruff format --check .
 uv run mypy                               # strict on src/, relaxed for tests/
+RISKY_ESCALATION_MODEL=gpt-5.4 uv run pytest tests/test_cases.py --write-examples   # live: regenerates examples/ (costs money)
 ```
 
 CI (`.github/workflows/ci.yml`) runs `uv sync --locked`, ruff check, ruff format check, mypy and pytest. Run all of them before committing.
 
-A real run makes up to 5 OpenAI calls (plus up to `RISKY_MAX_ESCALATIONS` if escalation is enabled) against a shared, budget-limited key (`OPENAI_API_KEY` in `.env`). Don't run the real pipeline unless it's needed; the tests cover behaviour with a fake LLM.
+A real run makes up to 5 OpenAI calls (plus up to `RISKY_MAX_ESCALATIONS` if escalation is enabled) against a shared, budget-limited key (`OPENAI_API_KEY` in `.env`). Don't run the real pipeline unless it's needed; the tests cover behaviour with a fake LLM. Live tests (`-m live`, enabled by `--live`/`--write-examples` via `tests/conftest.py`) are the only ones that call the API or write files. They must never run in CI; the conftest refuses them when `CI` is set, so don't add them to the workflow. `cases/NN-*.md` are passed verbatim, so keep expectations in `cases/README.md`, never in the prompts, since they would steer the planner.
 
 ## Architecture
 
