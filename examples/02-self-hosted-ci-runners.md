@@ -17,63 +17,56 @@ Input: [`cases/02-self-hosted-ci-runners.md`](../cases/02-self-hosted-ci-runners
 
 ## Summary
 
-Overall risk is high: the move could reduce costs and improve build times, but only if the company can safely operate self-hosted Kubernetes runners with strong isolation, tight credential control, and disciplined capacity management. The biggest priorities are protecting secrets and untrusted PRs, validating runner scalability against real CI demand, and proving that caches and operations actually deliver the expected performance and savings. With only two platform engineers, rollout should be phased and reversible.
+Overall risk is high: the migration can improve speed and cost, but only if runner isolation, permissions, and operations are redesigned carefully. The top priorities are preventing secret or cluster exposure from untrusted jobs, proving the Kubernetes runner fleet can be operated safely by a two-engineer team, and piloting caches and capacity before broad rollout.
 
 ## Key Risks
 
-- **R1. Untrusted jobs can expose secrets** (critical; Security & Compliance, Technical, Adoption & Change Management): Self-hosted runners will execute arbitrary CI and pull-request code on company-owned infrastructure, creating a serious chance of secret theft, credential misuse, or cluster pivoting. Public open-source repositories increase this exposure because untrusted external contributors can trigger builds.
-- **R2. Shared runner isolation is insufficient** (high; Security & Compliance, Technical): If jobs, caches, workspaces, and credentials are reused across repositories or trust levels, a compromised build can contaminate later builds or spread laterally across projects. The risk is amplified by warm caches and shared Kubernetes resources.
-- **R3. Runner capacity and scaling may miss demand** (high; Technical, Adoption & Change Management): Autoscaling, provisioning, and teardown on Kubernetes can be hard to get right, especially with uneven load across 120 repositories and potential traffic spikes from public repos. If the cluster is sized for average demand, queue times rise; if sized for peak demand, cost savings shrink.
-- **R4. Operational burden exceeds team capacity** (high; Technical, Adoption & Change Management): Running CI infrastructure, storage, monitoring, upgrades, and incident response on Kubernetes shifts meaningful ongoing work to a two-engineer platform team. If automation and ownership are not tightly constrained, toil and outages can offset cost savings and hurt developer experience.
-- **R5. Build caches may not improve speed** (medium; Technical): Warm caches can help TypeScript and Go builds, but only if cache keys, invalidation, and storage are designed well. Poor cache design can cause stale dependencies, flaky builds, or negligible speed gains despite added complexity.
-- **R6. CI behavior may lose developer trust** (medium; Adoption & Change Management, Technical): If self-hosted runners behave differently from GitHub-hosted runners, teams may see more flakes, inconsistent durations, or repo-specific quirks. Across many repositories, even small parity gaps can reduce confidence and slow adoption.
-- **R7. Audit and compliance visibility may weaken** (medium; Security & Compliance, Technical): Self-hosted runners require stronger logging, artifact retention, and access auditing to support investigations and compliance expectations. Without this, it becomes difficult to reconstruct incidents or prove control effectiveness after a compromise.
+- **R1. Untrusted jobs can expose secrets** (critical; Security & Compliance, Technical): Self-hosted runners on a shared Kubernetes cluster can let PRs, forks, or public-repo contributions access secrets or pivot into internal services if trust boundaries are weak.
+- **R2. Runner compromise can spread laterally** (high; Security & Compliance, Technical): A malicious or compromised build could escape its pod or use Kubernetes/network privileges to reach adjacent workloads if runners are not strongly isolated.
+- **R3. Ops burden may exceed team capacity** (high; Technical, Adoption & Change Management): Operating autoscaling, images, compatibility, monitoring, and incident response for a self-hosted runner fleet is likely to overload a two-engineer platform team.
+- **R4. Capacity and cache tuning may backfire** (medium; Technical, Adoption & Change Management): Mis-sized runners or poorly designed caches can cause queueing, noisy-neighbor effects, flaky builds, or slower performance than GitHub-hosted runners.
+- **R5. Policy drift across 120 repos** (medium; Security & Compliance, Adoption & Change Management): Inconsistent runner labels, permissions, reusable workflows, and migration states across many repositories can create privilege escalation paths and a prolonged dual-CI transition.
 
 ## Recommended Mitigations
 
-- Separate public/open-source repositories from private repos using distinct runner groups, namespaces, or clusters, and never share sensitive secrets across them. _(addresses R1, R2)_
-- Use short-lived, least-privilege credentials and narrowly scoped Kubernetes RBAC for every runner and workflow. _(addresses R1, R2, R7)_
-- Block secrets on forked pull requests and require explicit approval for any workflow that can access credentials or deploy artifacts. _(addresses R1, R2)_
-- Adopt a mature runner autoscaling/controller solution and load test bursty CI traffic before migrating critical repositories. _(addresses R3, R4)_
-- Measure current and target CI demand by repository, branch, and time-of-day, then set per-repo and global concurrency limits. _(addresses R3)_
-- Pilot with a small set of repositories and keep a rollback path to GitHub-hosted runners until SLOs are met. _(addresses R4, R6)_
-- Design cache strategies separately for Node and Go with deterministic invalidation and per-repo hit-rate monitoring. _(addresses R5, R6)_
-- Centralize immutable logs for runner lifecycle events, job execution, secret access, and Kubernetes admin actions. _(addresses R7)_
+- Split trusted and untrusted workloads into separate runner pools, namespaces, node pools, and network policies. _(addresses R1, R2, R5)_
+- Use ephemeral single-job runners with minimal RBAC, non-root execution, locked-down egress, and aggressive workspace teardown. _(addresses R1, R2, R3)_
+- Pilot a small set of representative repositories first and compare queue time, runtime, flake rate, and support load against current baselines. _(addresses R3, R4, R5)_
+- Baseline CPU, memory, and concurrency from current CI and autoscale from queue depth and historical job duration. _(addresses R3, R4)_
+- Standardize org-wide GitHub policies, runner groups, and reusable workflow templates with periodic access reviews. _(addresses R1, R5)_
+- Centralize audit logs and define retention for GitHub, Kubernetes, and runner activity. _(addresses R1, R2, R5)_
 
 _Risk → mitigation map (node colour = severity)_
 
 ```mermaid
 flowchart LR
     R1["R1: Untrusted jobs can expose secrets"]:::critical
-    R2["R2: Shared runner isolation is insufficient"]:::high
-    R3["R3: Runner capacity and scaling may miss demand"]:::high
-    R4["R4: Operational burden exceeds team capacity"]:::high
-    R5["R5: Build caches may not improve speed"]:::medium
-    R6["R6: CI behavior may lose developer trust"]:::medium
-    R7["R7: Audit and compliance visibility may weaken"]:::medium
-    M1("Separate public/open-source repositories from private repos using dis…")
+    R2["R2: Runner compromise can spread laterally"]:::high
+    R3["R3: Ops burden may exceed team capacity"]:::high
+    R4["R4: Capacity and cache tuning may backfire"]:::medium
+    R5["R5: Policy drift across 120 repos"]:::medium
+    M1("Split trusted and untrusted workloads into separate runner pools, nam…")
     R1 --> M1
     R2 --> M1
-    M2("Use short-lived, least-privilege credentials and narrowly scoped Kube…")
+    R5 --> M1
+    M2("Use ephemeral single-job runners with minimal RBAC, non-root executio…")
     R1 --> M2
     R2 --> M2
-    R7 --> M2
-    M3("Block secrets on forked pull requests and require explicit approval f…")
-    R1 --> M3
-    R2 --> M3
-    M4("Adopt a mature runner autoscaling/controller solution and load test b…")
+    R3 --> M2
+    M3("Pilot a small set of representative repositories first and compare qu…")
+    R3 --> M3
+    R4 --> M3
+    R5 --> M3
+    M4("Baseline CPU, memory, and concurrency from current CI and autoscale f…")
     R3 --> M4
     R4 --> M4
-    M5("Measure current and target CI demand by repository, branch, and time-…")
-    R3 --> M5
-    M6("Pilot with a small set of repositories and keep a rollback path to Gi…")
-    R4 --> M6
-    R6 --> M6
-    M7("Design cache strategies separately for Node and Go with deterministic…")
-    R5 --> M7
-    R6 --> M7
-    M8("Centralize immutable logs for runner lifecycle events, job execution,…")
-    R7 --> M8
+    M5("Standardize org-wide GitHub policies, runner groups, and reusable wor…")
+    R1 --> M5
+    R5 --> M5
+    M6("Centralize audit logs and define retention for GitHub, Kubernetes, an…")
+    R1 --> M6
+    R2 --> M6
+    R5 --> M6
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
     classDef medium fill:#fff3cd,stroke:#b8860b,color:#000
@@ -81,12 +74,11 @@ flowchart LR
 
 ## Open Questions
 
-- What is the current CI profile by repository: average and peak concurrency, job duration, and monthly runner spend?
-- How many repositories are public/open-source, and do they require hard isolation from private CI workloads?
-- What runner platform and Kubernetes isolation model will be used, including pod permissions, network controls, and credential handling?
-- How are caches and dependency managers currently configured, and what hit rates are needed to realize the expected speedup?
-- What are the target SLOs for queue time, build duration, and failure rate, and which repositories are most sensitive to regressions?
-- What assumptions underlie the projected cost reduction, including node pricing, utilization, cache efficiency, and platform maintenance time?
+- Will forked or public-repo contributions run on the same infrastructure as trusted internal branches, and if not, what is the isolation model?
+- What Kubernetes environment and operational maturity already exist for node scaling, network policy, RBAC, and incident response?
+- What are the current baseline CI cost, queue time, runtime, and flake rates, and which repositories are the best pilot candidates?
+- Which GitHub Actions features and workflow patterns must remain supported exactly as-is, especially secrets, service containers, caching, and reusable workflows?
+- What is the acceptable rollback threshold if speed, reliability, or support burden degrades during rollout?
 
 ---
 
@@ -95,195 +87,147 @@ flowchart LR
 
 ### Plan
 
-Refined question: A 60-person software company is considering migrating CI from GitHub-hosted runners to self-hosted runners on its own Kubernetes cluster to reduce CI costs and improve build speed through larger machines and warm caches. The environment includes about 120 repositories, mostly TypeScript and Go, including a few public open-source repositories, and the platform team has two engineers.
+Refined question: A 60-person software company is considering migrating CI from GitHub-hosted runners to self-hosted runners on its own Kubernetes cluster to reduce costs and improve build speed through larger machines and warm caches. The environment includes about 120 repositories, mostly TypeScript and Go, with a few public open-source repositories, and a two-engineer platform team.
 
-- **Technical:** Assess the migration’s technical risks: runner provisioning and teardown on Kubernetes, build concurrency and queue times across ~120 repos, cache design and cache invalidation for TypeScript and Go, workload isolation, reliability and autoscaling, failure modes, network/storage bottlenecks, impact on developer experience, and whether the expected 40% cost reduction and faster builds are realistic given the platform team size.
-- **Security & Compliance:** Assess security and compliance risks of self-hosted CI runners: secrets handling, token scope, least-privilege access, isolation between jobs/repositories, supply-chain exposure from running arbitrary code in pull requests, cluster hardening, auditability, backup/retention, and any additional risks introduced by public open-source repositories running on the same infrastructure.
-- **Adoption & Change Management:** Assess adoption and organisational risks: impact on developer trust in CI results, changes to workflows and support burden, required training for engineers, expected operational load on the two-person platform team, rollout strategy across many repositories, stakeholder buy-in, and how to measure whether the migration actually improves speed and productivity.
+- **Technical:** Assess the technical risks of moving CI to self-hosted runners on Kubernetes: runner architecture and isolation model, workload sizing for TypeScript/Go builds, cache design and cache invalidation, concurrency and queueing, build reliability and failure modes, Kubernetes operational overhead, autoscaling, observability, incident recovery, compatibility with GitHub Actions features, and whether the two-engineer platform team can sustain maintenance.
+- **Security & Compliance:** Assess security and compliance risks of self-hosted CI runners: secrets handling, repository and workflow privilege boundaries, risk of code execution from pull requests and forks, container/Kubernetes escape and lateral movement concerns, supply-chain exposure, access control to the cluster, audit logging, data retention, and any implications for public open-source repositories and external contributors.
+- **Adoption & Change Management:** Assess adoption and organisational risks: developer workflow changes, trust in CI results, on-call and support burden for the platform team, rollout and migration strategy across 120 repositories, communication and training needs, handling of public/open-source repo contributors, and how to measure whether the migration actually delivers cost and speed benefits.
 
 ### Technical specialist
 
-- **TECH-1 Kubernetes runner lifecycle and autoscaling complexity** (likelihood high, impact high): Running CI on self-hosted runners in Kubernetes adds a control plane problem: pods must be provisioned quickly, registered correctly, and torn down reliably after each job. With only two platform engineers, misconfigurations or controller bugs can lead to stuck runners, orphaned pods, or slow scale-up that erodes the expected build-speed gains.
-- **TECH-2 Concurrency and queue-time mismatch across ~120 repos** (likelihood high, impact high): A 60-person organization with 120 repositories can produce highly uneven CI demand, especially if a few repos dominate usage or if public open-source repos introduce unbounded external traffic. If the cluster is sized for average load, teams may see long queue times during spikes; if sized for peak load, the expected cost savings may shrink materially.
-- **TECH-3 Cache design may not deliver the expected speedup** (likelihood high, impact medium): Warm caches can help TypeScript and Go builds, but only if the cache keys, eviction policy, and storage backend are aligned with dependency churn and branch behavior. Poor cache invalidation can cause stale or incorrect dependencies, while overly conservative invalidation can make the cache ineffective and add storage/network overhead.
-- **TECH-4 Workload isolation and public repository exposure** (likelihood medium, impact high): A shared Kubernetes runner pool increases the blast radius of a compromised or malformed CI job. Public open-source repositories are especially important because untrusted pull requests can execute arbitrary build steps, which raises the need for strong isolation between jobs, namespaces, and secrets handling.
-- **TECH-5 Reliability and cost assumptions may be optimistic for a two-engineer platform team** (likelihood medium, impact high): The stated 40% cost reduction and faster builds are plausible only if the team can operate runner infrastructure, storage, monitoring, and incident response without chronic toil. With two engineers, the operational overhead of tuning autoscaling, debugging flaky jobs, and maintaining cache/storage systems may offset a meaningful share of the savings and degrade developer experience if the platform becomes unstable.
+- **TECH-1 Kubernetes runner isolation and multi-tenant exposure** (likelihood high, impact high): Running GitHub Actions runners on a shared Kubernetes cluster for ~120 repos, including a few public repositories, can create cross-job data exposure or build interference if the runner isolation model, pod security, and ephemeral cleanup are not tightly designed.
+- **TECH-2 Cache design may improve speed but create stale or pathological builds** (likelihood high, impact medium): Warm caches for TypeScript and Go can reduce build time, but if cache keys, eviction, and invalidation are not carefully aligned to lockfiles, toolchain versions, and branch patterns, builds may become flaky, nondeterministic, or slower due to cache thrash.
+- **TECH-3 Self-hosted capacity planning and queueing are likely to be underestimated** (likelihood medium, impact high): Larger machines and more parallelism can improve throughput, but with mixed TypeScript and Go workloads the team may mis-size CPU, memory, and concurrency, causing long queues, noisy-neighbor effects, or expensive overprovisioning during peaks.
+- **TECH-4 Two-engineer platform team may not sustain runner operations and failure recovery** (likelihood high, impact high): A self-hosted runner fleet on Kubernetes adds ongoing work in autoscaling, image maintenance, GitHub Actions compatibility, monitoring, incident response, and upgrade coordination, which can exceed the bandwidth of a two-engineer platform team.
 
 _Technical: risk → mitigation map_
 
 ```mermaid
 flowchart LR
-    TECH_1["TECH-1: Kubernetes runner lifecycle and autoscaling complexity"]:::critical
-    TECH_2["TECH-2: Concurrency and queue-time mismatch across ~120 repos"]:::critical
-    TECH_3["TECH-3: Cache design may not deliver the expected speedup"]:::high
-    TECH_4["TECH-4: Workload isolation and public repository exposure"]:::high
-    TECH_5["TECH-5: Reliability and cost assumptions may be optimistic for a two-…"]:::high
-    M1("Use a mature runner autoscaling/controller solution rather than bespo…")
+    TECH_1["TECH-1: Kubernetes runner isolation and multi-tenant exposure"]:::critical
+    TECH_2["TECH-2: Cache design may improve speed but create stale or pathologic…"]:::high
+    TECH_3["TECH-3: Self-hosted capacity planning and queueing are likely to be u…"]:::high
+    TECH_4["TECH-4: Two-engineer platform team may not sustain runner operations…"]:::critical
+    M1("Use ephemeral, single-job runners with per-job pods and aggressive te…")
     TECH_1 --> M1
-    M2("Define hard timeouts and cleanup jobs for failed/aborted runners to p…")
+    M2("Separate trust zones: isolate public/open-source repositories from in…")
     TECH_1 --> M2
-    M3("Load test provisioning/teardown under bursty CI traffic before migrat…")
-    TECH_1 --> M3
-    M4("Measure current runner consumption by repo, branch, and time-of-day b…")
+    M3("Design cache keys around dependency manifests, compiler/toolchain ver…")
+    TECH_2 --> M3
+    M4("Put size limits and TTLs on caches, and measure hit rate and restore…")
     TECH_2 --> M4
-    M5("Set per-repo and global concurrency limits/quotas to prevent noisy-ne…")
-    TECH_2 --> M5
-    M6("Phase migration by moving high-volume repos first and validating queu…")
-    TECH_2 --> M6
-    M7("Design separate cache strategies for npm/yarn/pnpm and Go module/buil…")
-    TECH_3 --> M7
-    M8("Make cache invalidation deterministic on lockfile, toolchain, and dep…")
-    TECH_3 --> M8
-    M9("Measure cache hit rate and restore/save latency per repo to verify th…")
-    TECH_3 --> M9
-    M10("Isolate public/open-source CI into separate node pools or clusters fr…")
-    TECH_4 --> M10
-    M11("Use strict pod security, network policies, and ephemeral credentials…")
-    TECH_4 --> M11
-    M12("Avoid mounting long-lived credentials or shared writable volumes into…")
-    TECH_4 --> M12
-    M13("Pilot on a subset of repositories and compare real cost, queue time,…")
-    TECH_5 --> M13
-    M14("Track SLOs for job start latency, job success rate, and mean time to…")
-    TECH_5 --> M14
-    M15("Keep a rollback path to GitHub-hosted runners for critical repos unti…")
-    TECH_5 --> M15
+    M5("Baseline current job CPU, memory, and wall-clock profiles from GitHub…")
+    TECH_3 --> M5
+    M6("Use concurrency limits per repo/org and autoscaling policies tied to…")
+    TECH_3 --> M6
+    M7("Scope the initial rollout to a small set of low-risk repositories and…")
+    TECH_4 --> M7
+    M8("Reduce operational surface area by using ephemeral runner images, inf…")
+    TECH_4 --> M8
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
 ```
 
 Open questions:
-- What is the current CI profile by repository: average/peak concurrent jobs, job duration, and monthly runner spend?
-- What Kubernetes environment is available today: cluster size, autoscaling model, node types, and storage/network performance characteristics?
-- What runner platform is planned (for example, a specific autoscaling controller) and what is the expected operational ownership model?
-- How are caches currently handled in GitHub-hosted CI, and what dependency managers/toolchain versions are used across the TypeScript and Go repos?
-- How many of the ~120 repositories are public/open-source, and what isolation requirements apply to untrusted pull requests?
-- Are there hard latency targets for CI queue time and build duration, and which repositories are most sensitive to regressions?
-- What assumptions underlie the projected 40% cost reduction: node pricing, utilization target, cache hit rate, and engineering maintenance time?
+- What is the current baseline for CI cost, queue time, and average/95th percentile build duration on GitHub-hosted runners, and which repos are the top cost or time drivers?
+- Do you expect all jobs to run on ephemeral runners, or do any workflows require persistent filesystem state, long-lived services, Docker-in-Docker, privileged containers, or other special runner capabilities?
+- How many concurrent CI jobs do you need at peak, and what are the typical CPU/memory profiles for the heaviest TypeScript and Go builds?
+- What Kubernetes environment already exists: cluster size, node auto-scaling maturity, network policies, storage classes, ingress/egress controls, and SRE/ops ownership?
+- Which GitHub Actions features must remain supported exactly as-is (for example reusable workflows, service containers, artifacts, OIDC, matrix builds, caching, self-hosted labels), and are any public repositories allowed to run on the same infrastructure as private repos?
+- What reliability target do you need for CI queueing and job completion, and what is the acceptable recovery time if the runner fleet or Kubernetes cluster has an outage?
 
 ### Security & Compliance specialist
 
-- **SEC-1 Untrusted pull request code can exfiltrate secrets or pivot into the cluster** (likelihood high, impact high): Self-hosted runners will execute arbitrary repository and PR code on company-owned Kubernetes nodes, which materially increases the chance that a malicious or compromised build can read CI secrets, GitHub tokens, cloud credentials, or service-account tokens and use them to access internal systems. This is especially sensitive if public open-source repositories share the same runner fleet or namespace with private repositories.
-- **SEC-2 Over-privileged GitHub and cloud credentials on runners** (likelihood high, impact high): If runner pods or their service accounts have broad GitHub permissions, registry access, or Kubernetes/cloud credentials, a single compromised job can read or modify many repositories and CI artifacts, or laterally move into the cluster. With 120 repositories and a small platform team, there is a strong risk of scope creep in token and RBAC design.
-- **SEC-3 Insufficient isolation between jobs, repositories, and trust levels** (likelihood medium, impact high): Warm caches and larger shared machines improve speed, but they also create cross-job and cross-repository contamination risks if workspace data, Docker layer caches, package caches, or node/pod volumes are reused without strict isolation. A compromised job could tamper with cached dependencies or artifacts consumed by later builds, including from other repositories.
-- **SEC-4 Public repository workflows increase supply-chain and reputational exposure** (likelihood high, impact medium): Open-source repositories running on the same infrastructure can receive untrusted external contributions, issue-triggered automation, and broader exposure of workflow definitions. If those repos share runner labels, caches, or secrets with internal projects, an attacker may target the public repo as the easiest path to sensitive internal CI assets.
-- **SEC-5 Weak auditability and retention can hinder incident response and compliance** (likelihood medium, impact medium): Self-hosted runners often require custom logging, artifact retention, and access logging to prove who executed what, which secrets were exposed, and what code ran during a build. Without strong audit trails, it becomes difficult to investigate abuse, meet retention obligations, or demonstrate control effectiveness under GDPR or similar governance expectations.
+- **SEC-1 Untrusted workflow code can access cluster-bound secrets and services** (likelihood high, impact high): Moving runners onto your own Kubernetes cluster means any job that executes repository code—including pull requests and potentially forked contributions—can be used to read environment secrets, service tokens, or internal network resources if workflow permissions are not tightly separated.
+- **SEC-2 Compromise of a runner could become Kubernetes or network lateral movement** (likelihood medium, impact high): Self-hosted runners increase the blast radius because a malicious build can attempt container escape, steal node credentials, or pivot into the Kubernetes cluster and adjacent internal systems if runner pods and nodes are over-privileged or poorly isolated.
+- **SEC-3 Repository and workflow privilege drift across many repos** (likelihood high, impact medium): With about 120 repositories and a two-engineer platform team, it is easy for inconsistent GitHub settings, reusable workflows, and runner labels to create privilege escalation paths where a lower-trust repo can invoke higher-trust jobs or inherit broader credentials.
+- **SEC-4 Reduced auditability and retention can weaken incident response and compliance evidence** (likelihood medium, impact medium): Self-hosted CI shifts responsibility for logs, artifact retention, access records, and runner lifecycle to you, so missing or short-lived logs may prevent reconstruction of secret access, workflow execution, or data exposure events, especially for public repos with external contributors.
 
 _Security & Compliance: risk → mitigation map_
 
 ```mermaid
 flowchart LR
-    SEC_1["SEC-1: Untrusted pull request code can exfiltrate secrets or pivot in…"]:::critical
-    SEC_2["SEC-2: Over-privileged GitHub and cloud credentials on runners"]:::critical
-    SEC_3["SEC-3: Insufficient isolation between jobs, repositories, and trust l…"]:::high
-    SEC_4["SEC-4: Public repository workflows increase supply-chain and reputati…"]:::high
-    SEC_5["SEC-5: Weak auditability and retention can hinder incident response a…"]:::medium
-    M1("Use separate runner pools or separate clusters for public/open-source…")
+    SEC_1["SEC-1: Untrusted workflow code can access cluster-bound secrets and s…"]:::critical
+    SEC_2["SEC-2: Compromise of a runner could become Kubernetes or network late…"]:::high
+    SEC_3["SEC-3: Repository and workflow privilege drift across many repos"]:::high
+    SEC_4["SEC-4: Reduced auditability and retention can weaken incident respons…"]:::medium
+    M1("Use strict repository/workflow permission boundaries: separate truste…")
     SEC_1 --> M1
-    M2("Do not expose secrets to workflows triggered from forked pull request…")
+    M2("Disable secret exposure for forked PRs by default and require manual…")
     SEC_1 --> M2
-    M3("Run runners with short-lived, repository-scoped credentials and disab…")
-    SEC_1 --> M3
-    M4("Use least-privilege GitHub App installation tokens or short-lived OID…")
+    M3("Run runners in a dedicated cluster or at minimum a dedicated namespac…")
+    SEC_2 --> M3
+    M4("Harden the runtime with ephemeral runners, non-root containers, secco…")
     SEC_2 --> M4
-    M5("Bind runner service accounts to narrowly scoped Kubernetes RBAC and a…")
-    SEC_2 --> M5
-    M6("Separate credentials for build, deploy, and maintenance tasks, and ro…")
-    SEC_2 --> M6
-    M7("Use ephemeral runners/pods and immutable workspaces; wipe local state…")
-    SEC_3 --> M7
-    M8("Partition caches by repository, branch trust level, and workflow type…")
-    SEC_3 --> M8
-    M9("Avoid sharing privileged build nodes across unrelated repos; use dedi…")
-    SEC_3 --> M9
-    M10("Isolate public/open-source repositories in separate runner groups, na…")
-    SEC_4 --> M10
-    M11("Require code review and protected branches for workflows and any chan…")
-    SEC_4 --> M11
-    M12("Treat public repos as hostile by default: minimize secrets, disable p…")
-    SEC_4 --> M12
-    M13("Centralize immutable logs for runner lifecycle events, job execution,…")
-    SEC_5 --> M13
-    M14("Define retention periods for logs, artifacts, and caches, and ensure…")
-    SEC_5 --> M14
-    M15("Test incident-response procedures for runner compromise, including re…")
-    SEC_5 --> M15
+    M5("Standardize GitHub org policies, runner groups, and workflow template…")
+    SEC_3 --> M5
+    M6("Review reusable workflows, environment protection rules, and branch p…")
+    SEC_3 --> M6
+    M7("Centralize immutable audit logs for GitHub, Kubernetes, and runner ac…")
+    SEC_4 --> M7
+    M8("Minimize data retained on runners, ensure ephemeral workspaces are wi…")
+    SEC_4 --> M8
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
     classDef medium fill:#fff3cd,stroke:#b8860b,color:#000
 ```
 
 Open questions:
-- Will runners be shared across private repositories and public/open-source repositories, or will there be hard separation by cluster/namespace/runner group?
-- What secrets are currently used in CI (cloud credentials, package registries, deployment keys), and can they be replaced with short-lived OIDC or per-job credentials?
-- What level of access will runner pods have in Kubernetes (service account permissions, host networking, privileged containers, mounted Docker socket, access to node metadata)?
-- How will workflows triggered by pull requests from forks be handled, especially for jobs that can access secrets or deploy artifacts?
-- What logging, artifact retention, and audit controls are required for your regulatory or customer commitments, and who will own incident response for a compromised runner?
+- Are PRs from forks allowed to run on the same runner pool as trusted branch builds, and do any such jobs receive secrets or network access?
+- What Kubernetes isolation is planned for runners: dedicated cluster vs namespace, node pool separation, RBAC model, and egress controls?
+- Which secrets, artifacts, or internal services are reachable from CI today, and are any classified as regulated or customer data?
+- How will audit logs be collected and retained across GitHub, Kubernetes, and the runner hosts, and what retention period is required by policy or law?
+- For the public open-source repositories, will external contributors be able to trigger self-hosted runners, and if so, what safeguards will prevent exposure of internal infrastructure or secrets?
 
 ### Adoption & Change Management specialist
 
-- **ADOPT-1 Reduced developer trust in CI reliability and parity** (likelihood high, impact high): Moving from GitHub-hosted runners to self-hosted Kubernetes runners can create skepticism if jobs behave differently, fail intermittently, or produce inconsistent results because of machine size, caching behavior, or cluster-specific quirks. That trust issue is especially sensitive for a mixed estate of 120 repos and a few public open-source projects, where contributors will quickly notice if CI is less predictable.
-- **ADOPT-2 Workflow disruption across many repositories** (likelihood high, impact high): A migration across roughly 120 repositories will likely require changes to CI config, labels, secrets handling, caching paths, resource requests, and possibly concurrency assumptions. Even if the underlying pipeline logic stays the same, small differences can force repo-by-repo adjustments that slow teams down and create uneven adoption.
-- **ADOPT-3 Support burden exceeds two-person platform capacity** (likelihood high, impact high): Self-hosted runners on Kubernetes shift operational responsibility to the platform team: capacity management, node and image maintenance, cache hygiene, autoscaling, outages, and troubleshooting failed jobs. With only two engineers, this can become a bottleneck if the new platform is not deliberately constrained and automated.
-- **ADOPT-4 Insufficient training and unclear ownership for engineers** (likelihood medium, impact medium): Developers and repo maintainers will need to understand new runner labels, cache behavior, failure modes, and how to distinguish application failures from runner/platform failures. Without targeted training, teams may misdiagnose problems, create inconsistent configurations, or avoid using the new setup altogether.
-- **ADOPT-5 Weak measurement of value could undermine stakeholder buy-in** (likelihood medium, impact high): The company wants lower CI cost and faster builds, but if the migration is not measured against a baseline, stakeholders may not see whether it actually improved developer productivity or just shifted effort onto the platform team. Public repo maintainers and engineering leaders may also question the change if savings are not clearly demonstrated.
+- **ADOPT-1 Developer friction and loss of trust in CI results** (likelihood high, impact high): Moving from GitHub-hosted runners to a self-managed Kubernetes fleet will change job behavior, caching, and failure modes, so developers may see flaky or inconsistent builds and lose confidence in CI if results diverge from the current baseline.
+- **ADOPT-2 Platform team overload and support bottlenecks** (likelihood high, impact high): A two-engineer platform team will own runner capacity, Kubernetes operations, cache reliability, incidents, and developer support, which can quickly become a steady on-call and troubleshooting burden once 120 repositories depend on the new system.
+- **ADOPT-3 Complex migration across 120 repositories** (likelihood high, impact medium): Coordinating workflow updates, runner selection, secrets/access assumptions, and repository-specific exceptions across 120 repos creates a high risk of uneven adoption, missed edge cases, and prolonged dual-operation of old and new CI paths.
+- **ADOPT-4 Weak adoption if value is not visible and measured** (likelihood medium, impact high): If the company does not instrument baseline cost and performance metrics before migration, it will be hard to prove the change reduced spend or improved build speed, making it difficult to secure developer and leadership buy-in for the new model.
 
 _Adoption & Change Management: risk → mitigation map_
 
 ```mermaid
 flowchart LR
-    ADOPT_1["ADOPT-1: Reduced developer trust in CI reliability and parity"]:::critical
-    ADOPT_2["ADOPT-2: Workflow disruption across many repositories"]:::critical
-    ADOPT_3["ADOPT-3: Support burden exceeds two-person platform capacity"]:::critical
-    ADOPT_4["ADOPT-4: Insufficient training and unclear ownership for engineers"]:::medium
-    ADOPT_5["ADOPT-5: Weak measurement of value could undermine stakeholder buy-in"]:::high
-    M1("Run a parallel period where a representative set of pipelines execute…")
+    ADOPT_1["ADOPT-1: Developer friction and loss of trust in CI results"]:::critical
+    ADOPT_2["ADOPT-2: Platform team overload and support bottlenecks"]:::critical
+    ADOPT_3["ADOPT-3: Complex migration across 120 repositories"]:::high
+    ADOPT_4["ADOPT-4: Weak adoption if value is not visible and measured"]:::high
+    M1("Run a side-by-side pilot on a small set of representative repositorie…")
     ADOPT_1 --> M1
-    M2("Define and communicate acceptance criteria for parity (same toolchain…")
+    M2("Standardize runner images, cache policies, and job labels, and publis…")
     ADOPT_1 --> M2
-    M3("Publish a clear incident path and ownership model so developers know…")
-    ADOPT_1 --> M3
-    M4("Create a standardized runner interface and reference CI template that…")
+    M3("Limit the initial scope to a few high-value repositories and explicit…")
+    ADOPT_2 --> M3
+    M4("Automate provisioning, autoscaling, observability, and runner lifecyc…")
     ADOPT_2 --> M4
-    M5("Migrate in waves by repository type or team, starting with a small pi…")
-    ADOPT_2 --> M5
-    M6("Provide a self-service migration checklist and office hours so teams…")
-    ADOPT_2 --> M6
-    M7("Limit initial scope to a few high-value repositories and cap supporte…")
-    ADOPT_3 --> M7
-    M8("Automate provisioning, scaling, upgrades, and alerting as much as pos…")
-    ADOPT_3 --> M8
-    M9("Set up a lightweight support model with clear SLAs and an escalation…")
-    ADOPT_3 --> M9
-    M10("Provide short, role-based training: maintainers, developers, and plat…")
-    ADOPT_4 --> M10
-    M11("Document common failure patterns, debugging steps, and when to escala…")
-    ADOPT_4 --> M11
-    M12("Nominate a few early-adopter maintainers as champions to spread knowl…")
-    ADOPT_4 --> M12
-    M13("Baseline current CI cost, queue time, end-to-end build duration, fail…")
-    ADOPT_5 --> M13
-    M14("Track post-migration metrics by repository and workflow type, and rev…")
-    ADOPT_5 --> M14
-    M15("Define success thresholds up front, including both hard metrics (cost…")
-    ADOPT_5 --> M15
+    M5("Use a phased rollout by repo cohort with a repeatable migration check…")
+    ADOPT_3 --> M5
+    M6("Create a temporary compatibility window where both runner types are s…")
+    ADOPT_3 --> M6
+    M7("Define baseline metrics now for cost per workflow minute, queue time,…")
+    ADOPT_4 --> M7
+    M8("Set explicit success thresholds and review after each rollout phase,…")
+    ADOPT_4 --> M8
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
-    classDef medium fill:#fff3cd,stroke:#b8860b,color:#000
 ```
 
 Open questions:
-- How many CI jobs are currently run per day, and which repositories or workflows consume the most time and cost?
-- What level of parity is required for public open-source repositories, especially around reliability, transparency, and contributor experience?
-- Do the two platform engineers already own Kubernetes operations, or would this migration add a new operational domain for them?
-- What existing CI metrics are available today for baseline comparison: queue time, build duration, flake rate, rerun rate, and developer satisfaction?
-- Which teams or repositories are best suited for a pilot, and is there executive sponsorship to enforce a phased rollout?
-- Are there constraints on training time or documentation adoption across the engineering org that might affect rollout speed?
+- What are the current baseline metrics for GitHub-hosted CI cost, queue time, average workflow duration, and flake/failure rates across the main repository types?
+- Which repositories are the best pilot candidates, and do any have special requirements such as larger memory/CPU, privileged jobs, or unusual toolchains?
+- What level of Kubernetes and CI operations expertise does the two-engineer platform team already have, and what on-call coverage is acceptable?
+- How are public/open-source repositories expected to authenticate, access caches/secrets, and use self-hosted runners without exposing internal resources or creating contributor friction?
+- What migration pace is acceptable for product teams, and who will own communication, documentation, and training for developers and maintainers?
+- Is there an agreed rollback plan if speed, reliability, or support load degrades during the rollout, and what decision criteria will trigger it?
 
 ### Synthesizer: overlaps and conflicts resolved
 
-- Merged overlapping technical and security concerns about public repositories, untrusted pull requests, and shared runner isolation into two risks: secret exposure and insufficient isolation.
-- Merged operational and adoption findings about limited platform capacity into a single risk centered on ongoing support burden and scaling complexity.
-- Preferred the more cautious assessment for all likelihood/impact judgments where specialists differed in wording: assume the rollout is high-risk until pilot data proves otherwise.
+- Technical and security findings both described runner isolation risk; these were merged into a single critical risk focused on untrusted jobs and lateral movement, with the more cautious assessment retained.
+- Technical and adoption findings both highlighted capacity and operational strain; these were merged into one high-severity risk because the main issue is insufficient operational headroom for a two-engineer team.
+- Cache-related build instability was treated as a separate medium-severity risk rather than folding it into capacity, because it affects developer trust even if infrastructure scales well.
+- Repository privilege drift and migration complexity were merged into one medium-severity risk because the same org-wide inconsistency creates both security gaps and rollout friction.
+- No specialist findings directly contradicted each other; where impact and likelihood differed across domains, the higher-risk interpretation was retained.
 
 </details>

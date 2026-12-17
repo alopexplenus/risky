@@ -9,88 +9,66 @@ Input: [`cases/05-ai-assisted-redundancy-selection.md`](../cases/05-ai-assisted-
 > What are the risks of using AI this way?
 
 - **Model:** `gpt-5.4-mini` · **escalation:** `gpt-5.4` (max 2/run) · **generated:** 2026-12-17
-- **Heavier model used for:** `specialist_security` (planner requested heavier model: This involves workforce reduction decisions, employee surveillance-like data, and significant GDPR/labor-law exposure.); `specialist_adoption` (planner requested heavier model: This is a high-stakes layoffs context with likely works-council and employee-relations sensitivity.)
+- **Heavier model used for:** `specialist_security` (planner requested heavier model: The initiative involves employee monitoring, redundancy decisions, and multi-country regulatory exposure.); `specialist_adoption` (planner requested heavier model: The initiative affects layoffs and employee trust, making it highly sensitive for organisational adoption.)
 
 ---
 
 ## Summary
 
-Overall risk is high. Using an AI-ranked list to support redundancy selection across Germany, Poland, and Spain creates material legal, fairness, and employee-relations exposure even if managers retain the formal final decision. The top priorities are to verify legal permissibility and consultation duties, remove or tightly restrict problematic data inputs, and ensure the system is explainable, auditable, and not treated as the de facto decision-maker.
+Overall risk is high: using an AI ranking tool for redundancy selection in Germany, Poland, and Spain creates significant legal, fairness, and employee-relations exposure even if managers keep nominal final authority. The top priorities are to define a defensible selection criterion, restrict and validate sensitive data use, and ensure genuinely meaningful human and representative review before any decisions are finalized.
 
 ## Key Risks
 
-- **R1. High-regulation employment AI exposure** (critical; Security & Compliance): Using AI to rank employees for redundancy selection is likely to trigger strict GDPR scrutiny and may qualify as a high-risk employment AI use under the EU AI Act. Manager sign-off does not eliminate exposure if the ranking materially shapes who is selected.
-- **R2. Unlawful or excessive employee data use** (critical; Security & Compliance): Absence records and call-transcript quality scores may be repurposed in ways that lack a valid lawful basis, exceed the original collection purpose, or reveal special-category data. This is especially sensitive in a dismissal context.
-- **R3. Biased and incomparable ranking inputs** (high; Technical): Performance, absence, and transcript-quality data may be inconsistent across countries, languages, teams, and managers, so the model can rank people on measurement artifacts rather than true redundancy-relevant differences. Proxy effects and hidden bias are a high risk in this cross-country setting.
-- **R4. Manager over-reliance on AI output** (high; Adoption & Change Management): In a pressured restructuring, managers may defer to the ranking and give only superficial review, turning an advisory tool into the de facto decision-maker. That weakens meaningful human oversight and increases the chance of unjustified selections.
-- **R5. Stakeholder backlash and grievances** (high; Adoption & Change Management): Employees and representatives are likely to view AI-based redundancy ranking as opaque and dehumanising, particularly where absence and call-quality data are used. Resistance, grievances, and morale damage could disrupt the restructuring and undermine trust in leadership.
-- **R6. Poor auditability and vendor control** (high; Security & Compliance, Technical): If the ranking cannot be fully reconstructed and explained, the company will struggle to defend decisions in grievances, litigation, or regulator inquiries. External vendors or weak logging also create risk that employee data is processed or retained beyond control.
-- **R7. Ranking instability and process drift** (medium; Technical): Small data changes, model variations, or pipeline failures can materially shift employees near the redundancy cutoff. Cross-country drift in language, calibration, or source systems can make the ranking unreliable over time.
+- **R1. Ranking may encode bias and noise** (critical; Technical, Security & Compliance): The proposed inputs may proxy past managerial bias or produce unreliable rankings, especially across countries, teams, languages, and cutoff decisions.
+- **R2. Redundancy use may breach labor and privacy rules** (critical; Security & Compliance): Using absence and transcript data for dismissal ranking is likely highly intrusive and may be hard to justify under GDPR, local labor law, and employee-monitoring constraints.
+- **R3. Human review may be only nominal** (high; Technical, Security & Compliance, Adoption & Change Management): If managers rely on the model without robust justification, the process may still resemble automated decision-making and fail transparency, explainability, and accountability expectations.
+- **R4. Trust and consultation backlash likely** (high; Adoption & Change Management, Security & Compliance): Works councils, employees, and managers are likely to view AI-assisted redundancy selection as opaque and unfair unless engagement, challenge rights, and communication are strong.
 
 ## Recommended Mitigations
 
-- Complete a documented DPIA and country-by-country legal review before any use, including EU AI Act classification, necessity/proportionality, consultation duties, and local redundancy constraints. _(addresses R1, R2, R5)_
-- Minimise and justify every input field, excluding any data that is not strictly necessary or that may reveal special-category information, especially sensitive absence data. _(addresses R2, R3)_
-- Normalise data definitions and run subgroup, missingness, and proxy analyses across Germany, Poland, and Spain before deployment. _(addresses R3, R7)_
-- Use an interpretable or constrained model and provide case-level explanations, uncertainty indicators, and a reproducible audit trail for every ranking. _(addresses R3, R6, R7)_
-- Require structured independent human review with documented reasons for any agreement or override, and prohibit use of the AI list as the sole basis for selection. _(addresses R1, R4, R5)_
-- Engage works councils, unions, and employee representatives early with plain-language documentation of the process, limits, and challenge routes. _(addresses R1, R5)_
-- Implement tight access controls, pseudonymisation, retention limits, and vendor/processor restrictions, including logging of inputs, outputs, access, and decision rationale. _(addresses R1, R2, R6)_
-- Set up calibration, monitoring, and fallback procedures for drift, instability, and border-line cases before each redundancy cycle. _(addresses R3, R4, R7)_
+- Define the exact redundancy selection criteria and exclude any input that lacks a clear, documented job-related justification. _(addresses R1, R2)_
+- Run country-specific legal review and DPIA before use, with strict minimization of absence and transcript data and no use of health-related indicators. _(addresses R2)_
+- Validate the model on separated data with subgroup fairness, reliability, and stability testing by country, language, team, and absence type. _(addresses R1, R3)_
+- Keep the model strictly advisory, require documented manager justification for every decision, and preserve meaningful override authority. _(addresses R3)_
+- Engage works councils or employee representatives early and provide a clear explanation, challenge process, and employee notices. _(addresses R4, R2, R3)_
+- Train managers and HR on interpreting outputs, avoiding overreliance, and communicating decisions consistently and empathetically. _(addresses R3, R4)_
 
 _Risk → mitigation map (node colour = severity)_
 
 ```mermaid
 flowchart LR
-    R1["R1: High-regulation employment AI exposure"]:::critical
-    R2["R2: Unlawful or excessive employee data use"]:::critical
-    R3["R3: Biased and incomparable ranking inputs"]:::high
-    R4["R4: Manager over-reliance on AI output"]:::high
-    R5["R5: Stakeholder backlash and grievances"]:::high
-    R6["R6: Poor auditability and vendor control"]:::high
-    R7["R7: Ranking instability and process drift"]:::medium
-    M1("Complete a documented DPIA and country-by-country legal review before…")
+    R1["R1: Ranking may encode bias and noise"]:::critical
+    R2["R2: Redundancy use may breach labor and privacy rules"]:::critical
+    R3["R3: Human review may be only nominal"]:::high
+    R4["R4: Trust and consultation backlash likely"]:::high
+    M1("Define the exact redundancy selection criteria and exclude any input…")
     R1 --> M1
     R2 --> M1
-    R5 --> M1
-    M2("Minimise and justify every input field, excluding any data that is no…")
+    M2("Run country-specific legal review and DPIA before use, with strict mi…")
     R2 --> M2
-    R3 --> M2
-    M3("Normalise data definitions and run subgroup, missingness, and proxy a…")
+    M3("Validate the model on separated data with subgroup fairness, reliabil…")
+    R1 --> M3
     R3 --> M3
-    R7 --> M3
-    M4("Use an interpretable or constrained model and provide case-level expl…")
+    M4("Keep the model strictly advisory, require documented manager justific…")
     R3 --> M4
-    R6 --> M4
-    R7 --> M4
-    M5("Require structured independent human review with documented reasons f…")
-    R1 --> M5
+    M5("Engage works councils or employee representatives early and provide a…")
     R4 --> M5
-    R5 --> M5
-    M6("Engage works councils, unions, and employee representatives early wit…")
-    R1 --> M6
-    R5 --> M6
-    M7("Implement tight access controls, pseudonymisation, retention limits,…")
-    R1 --> M7
-    R2 --> M7
-    R6 --> M7
-    M8("Set up calibration, monitoring, and fallback procedures for drift, in…")
-    R3 --> M8
-    R4 --> M8
-    R7 --> M8
+    R2 --> M5
+    R3 --> M5
+    M6("Train managers and HR on interpreting outputs, avoiding overreliance,…")
+    R3 --> M6
+    R4 --> M6
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
-    classDef medium fill:#fff3cd,stroke:#b8860b,color:#000
 ```
 
 ## Open Questions
 
-- What exact performance measures, absence categories, and transcript-quality scoring methods will be used, and are they collected consistently across Germany, Poland, and Spain?
-- Is the AI system internal or vendor-provided, where will data be processed, and will any subprocessors or non-EEA transfers be involved?
-- What is the planned role of the AI output in practice: advisory input, shortlist generation, or a full ranked list used as the starting point for redundancy decisions?
-- What consultation rights and local procedural requirements apply in Germany, Poland, and Spain, and have works councils or employee representatives already been engaged?
-- What human review, appeal, and grievance process will be available, and how will the company explain the AI's role in individual cases?
-- How many employees are near the intended cutoff, and what level of rank movement would change a redundancy decision?
+- What is the formal, legally approved definition of redundancy suitability for this restructuring?
+- Which exact absence fields and transcript-scoring methods will be used, and could they reveal protected or health-related information?
+- Will the model be advisory only, or will it function as a near-binding ranking in practice?
+- What consultation obligations apply with works councils or employee representatives in each country, and have they been assessed?
+- What evidence exists for model validity, fairness, and stability beyond historical manager decisions?
 
 ---
 
@@ -99,195 +77,149 @@ flowchart LR
 
 ### Plan
 
-Refined question: The company is restructuring its customer-service division and considering an AI model to rank approximately 300 employees across Germany, Poland, and Spain for redundancy selection using performance data, absence records, and call-transcript quality scores, with managers retaining the formal final decision. The goal is to assess the risks of using this AI-assisted approach in a workforce reduction context.
+Refined question: The company is planning a restructuring that would reduce about 15% of roles in a customer-service division across Germany, Poland, and Spain. HR is considering an AI model to rank employees for redundancy selection using performance data, absence records, and call-transcript quality scores, with managers retaining the formal final decision.
 
-- **Technical:** Assess the technical risks of using an AI ranking model for redundancy selection: data quality and completeness of performance/absence/transcript data, bias in features and labels, model accuracy and stability, explainability of rankings, potential for spurious correlations, thresholding/ranking error, model drift across countries or teams, human-overreliance on model outputs, and operational reliability of the end-to-end process.
-- **Security & Compliance:** Assess security, privacy, and regulatory risks of using employee data for redundancy selection: lawful basis and purpose limitation, special handling of absence records and call transcripts, cross-border processing across Germany/Poland/Spain, retention and access controls, auditability and evidence preservation, vendor risk if using an external AI provider, and exposure under GDPR, local labor law, and EU AI Act considerations for employment-related decision support. **Heavier model requested:** This involves workforce reduction decisions, employee surveillance-like data, and significant GDPR/labor-law exposure.
-- **Adoption & Change Management:** Assess people and change-management risks of using AI to rank employees for redundancy: employee trust, perception of fairness, manager dependence on the model, consistency of application across countries, works council or employee representative concerns, communication strategy, training for managers/HR, grievance handling, and the likelihood that the system will undermine morale or create disputes if used in a sensitive layoff process. **Heavier model requested:** This is a high-stakes layoffs context with likely works-council and employee-relations sensitivity.
+- **Technical:** Assess the reliability and validity of using this model for redundancy ranking: whether the input data is suitable, whether the features are likely to correlate with redundancy suitability rather than bias, how noisy or incomplete the call-transcript quality scores may be, how the model should be validated, and how to detect false precision, drift, or systematic errors that could affect rankings.
+- **Security & Compliance:** Assess data protection, employment-law, and governance risks of using performance data, absence records, and call transcripts for redundancy selection in Germany, Poland, and Spain. Focus on special sensitivity of employee monitoring data, lawful basis and transparency, potential GDPR and labor-law obligations, explainability and auditability requirements, retention and access controls, cross-border data handling, vendor risk if a third-party model is used, and whether the process could be treated as high-risk under AI regulations. **Heavier model requested:** The initiative involves employee monitoring, redundancy decisions, and multi-country regulatory exposure.
+- **Adoption & Change Management:** Assess how employees, managers, works councils or employee representatives, and HR are likely to perceive AI-assisted redundancy selection. Examine trust, perceived fairness, ability of managers to meaningfully override rankings, communication strategy, appeals or challenge mechanisms, training needs, and risks of backlash, morale damage, or reduced confidence in leadership during a restructuring. **Heavier model requested:** The initiative affects layoffs and employee trust, making it highly sensitive for organisational adoption.
 
 ### Technical specialist
 
-- **TECH-1 Biased or incomplete input data across countries and teams** (likelihood high, impact high): Performance, absence, and call-transcript quality data are likely to differ in collection practices, language, and manager scoring standards across Germany, Poland, and Spain. If these inputs are inconsistent or missing, the model may rank employees based on measurement artifacts rather than true comparability, especially where transcript quality depends on language or channel mix.
-- **TECH-2 Feature bias and spurious correlations in selection signals** (likelihood high, impact high): Absence records and transcript-quality scores may encode legitimate business differences, disability-related patterns, caregiving effects, language accents, customer mix, or manager scoring bias rather than underlying suitability for redundancy selection. The model may learn correlations that are predictive in historical data but not substantively valid for deciding workforce reductions.
-- **TECH-3 Ranking instability and thresholding error near cut lines** (likelihood medium, impact high): When only roughly 300 employees are being ranked, small model changes or minor data errors can move people materially up or down the list, especially around the redundancy cutoff. This creates a high risk that employees near the selection threshold are effectively chosen by noise rather than signal.
-- **TECH-4 Poor explainability and weak auditability of individual rankings** (likelihood medium, impact high): If the ranking model cannot clearly explain why one employee is placed above another, managers may be unable to validate the result or detect errors in the underlying data. In a redundancy context, opaque rankings make it difficult to distinguish valid performance signal from data artifacts and reduce the usefulness of human review.
-- **TECH-5 Operational drift and end-to-end process failure** (likelihood medium, impact medium): The model may perform differently across Germany, Poland, and Spain due to differing language, customer-contact patterns, manager calibration, or policy changes. In addition, the surrounding pipeline—data extraction, transcript scoring, aggregation, and ranking—can fail or drift, leading to stale or inconsistent outputs that managers may still rely on.
+- **TECH-1 Features may proxy performance bias rather than redundancy suitability** (likelihood high, impact high): Performance data, absence records, and call-transcript quality scores may correlate with past manager judgment or role conditions, but they do not directly measure whether an employee is objectively suitable for redundancy selection, so the ranking could systematically favor or penalize certain teams, countries, shift patterns, or workers with legitimate absence patterns.
+- **TECH-2 Call-transcript quality scores are likely noisy and inconsistent across languages** (likelihood high, impact high): Transcript-based quality scores will be affected by speech-to-text errors, accent and language differences, call type complexity, and inconsistent scoring rubrics across Germany, Poland, and Spain, which can introduce substantial measurement error into the ranking.
+- **TECH-3 Validation may be too weak if the model is judged only against historical manager decisions** (likelihood high, impact high): If the model is validated using past redundancy or performance decisions, it will largely reproduce prior managerial patterns and any embedded bias, rather than demonstrating that the ranking is valid for the new restructuring context.
+- **TECH-4 False precision and drift could create unstable rankings at the cutoff** (likelihood medium, impact high): A numeric ranking can imply more certainty than the data supports, and small changes in noisy inputs, missing records, or business conditions could move employees across the redundancy threshold without meaningful differences in suitability.
 
 _Technical: risk → mitigation map_
 
 ```mermaid
 flowchart LR
-    TECH_1["TECH-1: Biased or incomplete input data across countries and teams"]:::critical
-    TECH_2["TECH-2: Feature bias and spurious correlations in selection signals"]:::critical
-    TECH_3["TECH-3: Ranking instability and thresholding error near cut lines"]:::high
-    TECH_4["TECH-4: Poor explainability and weak auditability of individual ranki…"]:::high
-    TECH_5["TECH-5: Operational drift and end-to-end process failure"]:::medium
-    M1("Normalize and audit data definitions across all countries before mode…")
+    TECH_1["TECH-1: Features may proxy performance bias rather than redundancy su…"]:::critical
+    TECH_2["TECH-2: Call-transcript quality scores are likely noisy and inconsist…"]:::critical
+    TECH_3["TECH-3: Validation may be too weak if the model is judged only agains…"]:::critical
+    TECH_4["TECH-4: False precision and drift could create unstable rankings at t…"]:::high
+    M1("Define and document the exact target criterion for redundancy ranking…")
     TECH_1 --> M1
-    M2("Quantify missingness, coverage, and scoring variance by site/team/lan…")
+    M2("Run bias and subgroup analyses by country, team, tenure, contract typ…")
     TECH_1 --> M2
-    M3("Run data-quality checks and sensitivity analyses to see how rankings…")
-    TECH_1 --> M3
-    M4("Perform feature review to identify proxies and non-comparable signals…")
+    M3("Quantify transcript-quality reliability against a human-annotated ben…")
+    TECH_2 --> M3
+    M4("Standardize scoring guidelines and require periodic inter-rater calib…")
     TECH_2 --> M4
-    M5("Use fairness and subgroup analyses across countries, teams, tenure ba…")
-    TECH_2 --> M5
-    M6("Limit the feature set to demonstrably job-relevant variables and docu…")
-    TECH_2 --> M6
-    M7("Measure rank stability under bootstrap, feature perturbation, and alt…")
-    TECH_3 --> M7
-    M8("Avoid hard reliance on a single cut line; use review bands or tie-bre…")
-    TECH_3 --> M8
-    M9("Report confidence intervals or uncertainty bands around ranks so mana…")
-    TECH_3 --> M9
-    M10("Prefer interpretable models or constrained ranking approaches where p…")
-    TECH_4 --> M10
-    M11("Generate case-level explanations showing the main drivers of each ran…")
-    TECH_4 --> M11
-    M12("Maintain a reproducible audit trail of model version, inputs, scoring…")
-    TECH_4 --> M12
-    M13("Set up monitoring for drift, missing feeds, score distribution shifts…")
-    TECH_5 --> M13
-    M14("Use versioned, tested pipelines with clear fallback procedures when s…")
-    TECH_5 --> M14
-    M15("Require periodic recalibration and revalidation before each redundanc…")
-    TECH_5 --> M15
+    M5("Validate on a temporally separated holdout set and, where possible, o…")
+    TECH_3 --> M5
+    M6("Use back-testing with counterfactual checks and stress tests to confi…")
+    TECH_3 --> M6
+    M7("Report prediction uncertainty, ranking confidence bands, and sensitiv…")
+    TECH_4 --> M7
+    M8("Monitor drift in feature distributions and score calibration by count…")
+    TECH_4 --> M8
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
-    classDef medium fill:#fff3cd,stroke:#b8860b,color:#000
 ```
 
 Open questions:
-- What exact performance measures, absence categories, and transcript-quality scoring methods will be used, and are they collected consistently across Germany, Poland, and Spain?
-- Are the transcript scores generated by humans, speech analytics, or an external vendor, and what is their observed error rate and language coverage?
-- What historical label or target is the model trained on, if any, and how was that target validated as relevant for redundancy selection rather than general performance management?
-- How many employees fall near the intended cutoff, and what level of rank movement would change a redundancy decision?
-- What human review process will managers use, and will they be able to override or investigate low-confidence or highly influential model outputs?
+- What is the formal definition of 'redundancy suitability' in this program, and which job-related criteria are legally and operationally approved for use as inputs?
+- How complete and standardized are the underlying data sources across Germany, Poland, and Spain, especially absence codes, performance ratings, and transcript quality scores?
+- How were the call-transcript scores generated: automated speech-to-text only, human review, or a hybrid system, and what are the measured error rates by language and site?
+- What validation evidence exists today: holdout performance, subgroup fairness checks, stability tests, calibration results, and comparison against independent human review?
+- How much discretion will managers retain in practice, and will the model be used as an advisory tool or as a near-binding ranking for selection decisions?
 
 ### Security & Compliance specialist
 
-- **SEC-1 High-regulation use of AI in employment decisions** (likelihood high, impact high): Using an AI system to rank employees for redundancy selection is an employment-related decision-support use case that is likely to trigger strict GDPR scrutiny and, if the tool falls within the EU AI Act’s employment category, high-risk obligations. Manager sign-off does not by itself remove regulatory exposure if the ranking materially shapes who is selected.
-- **SEC-2 Unlawful or excessive processing of employee data** (likelihood high, impact high): The proposed dataset includes absence records and call-transcript quality scores for a redundancy exercise, creating acute purpose-limitation and lawful-basis issues because data originally collected for attendance management or service quality monitoring may not be validly repurposed for dismissal selection. Absence data may also reveal health or other sensitive information, requiring special protection and potentially making some use impermissible or highly restricted.
-- **SEC-3 Cross-border employment-data governance gaps** (likelihood medium, impact high): Processing employee data across Germany, Poland, and Spain can create inconsistent legal requirements around employee monitoring, consultation, and redundancy procedures, while any centralised ranking model may involve international transfers or shared access beyond what is necessary. A single pan-EU workflow may therefore breach local labour/privacy expectations even if the same technical system is used everywhere.
-- **SEC-4 Overexposure and weak retention of highly sensitive workforce records** (likelihood medium, impact high): A redundancy-ranking dataset combining performance metrics, absence records, transcripts, and outputs will be highly sensitive and attractive for internal misuse, grievance disputes, and regulator requests. Without tight access controls and a short retention schedule, the organisation risks confidentiality breaches and holding contentious employment profiles longer than justified.
-- **SEC-5 Insufficient auditability and vendor control** (likelihood high, impact high): If an external AI provider is used, the company may lack adequate visibility into how employee data is processed, retained, or used for model improvement, while also needing defensible records to answer employee challenges, labour disputes, or regulator inquiries. In a redundancy context, inability to reconstruct what data was used, who accessed it, and how the recommendation influenced the final decision is a material compliance risk.
+- **SEC-1 Unlawful or disproportionate use of employee monitoring and special-category-adjacent data for redundancy scoring** (likelihood high, impact high): Using absence records and call-transcript quality scores to rank employees for dismissal in Germany, Poland, and Spain is likely to be treated as highly intrusive employee monitoring and may be difficult to justify as necessary and proportionate under GDPR and local labor-law constraints, especially where absence data could reveal health information.
+- **SEC-2 Automated decision-making, transparency, and potential high-risk AI obligations** (likelihood high, impact high): An AI system that materially influences redundancy selection, even if managers make the formal final decision, may still trigger GDPR Article 22 concerns and is likely to require strong transparency, human-review, explainability, and record-keeping controls; it may also fall within high-risk employment-use cases under EU AI rules.
+- **SEC-3 Cross-border handling, retention, and access-control exposure for HR and call-transcript data** (likelihood medium, impact high): Centralising performance, absence, and transcript data across Germany, Poland, and Spain for redundancy analysis creates elevated confidentiality and purpose-limitation risk, particularly if sensitive HR data is reused beyond the original monitoring purpose or retained too long.
+- **SEC-4 Third-party model/vendor compliance and auditability gaps** (likelihood medium, impact high): If a vendor supplies the ranking model or transcript-scoring capability, the company may lack sufficient visibility into training data provenance, model logic, sub-processors, and security measures to defend the fairness and legality of dismissal decisions.
 
 _Security & Compliance: risk → mitigation map_
 
 ```mermaid
 flowchart LR
-    SEC_1["SEC-1: High-regulation use of AI in employment decisions"]:::critical
-    SEC_2["SEC-2: Unlawful or excessive processing of employee data"]:::critical
-    SEC_3["SEC-3: Cross-border employment-data governance gaps"]:::high
-    SEC_4["SEC-4: Overexposure and weak retention of highly sensitive workforce…"]:::high
-    SEC_5["SEC-5: Insufficient auditability and vendor control"]:::critical
-    M1("Perform a documented DPIA before use, covering necessity, proportiona…")
+    SEC_1["SEC-1: Unlawful or disproportionate use of employee monitoring and sp…"]:::critical
+    SEC_2["SEC-2: Automated decision-making, transparency, and potential high-ri…"]:::critical
+    SEC_3["SEC-3: Cross-border handling, retention, and access-control exposure…"]:::high
+    SEC_4["SEC-4: Third-party model/vendor compliance and auditability gaps"]:::high
+    M1("Run a country-specific DPIA and labor-law review before any pilot, ex…")
     SEC_1 --> M1
-    M2("Assess and document whether the proposed tool is a high-risk AI syste…")
+    M2("Minimise inputs to the least sensitive validated criteria, with expli…")
     SEC_1 --> M2
-    M3("Limit the AI output to narrowly defined support with clear decision c…")
-    SEC_1 --> M3
-    M4("Map each input field to a specific lawful basis and necessity rationa…")
+    M3("Design the process so the model is strictly advisory, with documented…")
+    SEC_2 --> M3
+    M4("Maintain model documentation, decision logs, explanation artefacts, a…")
     SEC_2 --> M4
-    M5("Remove or strongly minimize absence-related data, especially any fiel…")
-    SEC_2 --> M5
-    M6("Provide transparent employee notices and consult works councils/union…")
-    SEC_2 --> M6
-    M7("Conduct country-specific legal review for Germany, Poland, and Spain…")
-    SEC_3 --> M7
-    M8("Apply role-based segregation so only locally authorised HR/legal deci…")
-    SEC_3 --> M8
-    M9("If any provider or support team accesses data from outside the EEA or…")
-    SEC_3 --> M9
-    M10("Restrict access to a need-to-know group in HR, legal, and designated…")
-    SEC_4 --> M10
-    M11("Define and enforce retention periods for source data, model inputs, r…")
-    SEC_4 --> M11
-    M12("Pseudonymise data during model development/testing and avoid copying…")
-    SEC_4 --> M12
-    M13("Use a processor agreement that prohibits secondary use of employee da…")
-    SEC_5 --> M13
-    M14("Require technical logging of inputs, model version, prompts/configura…")
-    SEC_5 --> M14
-    M15("Preserve evidence packages for challenged decisions, including the da…")
-    SEC_5 --> M15
+    M5("Apply strict role-based access, segregation between HR/legal/managers…")
+    SEC_3 --> M5
+    M6("Map all data flows, keep processing within the EEA where possible, an…")
+    SEC_3 --> M6
+    M7("Use only vendors that will accept processor obligations, disclose sub…")
+    SEC_4 --> M7
+    M8("Contractually prohibit vendor reuse of employee data for model traini…")
+    SEC_4 --> M8
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
 ```
 
 Open questions:
-- Is the AI system being built internally or provided by an external vendor, and if external, where will data be processed and will any subprocessors or non-EEA transfers be involved?
-- What exact absence fields are proposed for use, and do they include sickness/medical leave or other indicators that could reveal special-category data?
-- Were performance metrics and call transcripts originally collected with notices that contemplated use in employment termination or redundancy selection, or is this a new purpose?
-- Will full call transcripts be processed, or only pre-existing quality scores; and are transcripts linked to customers as well as employees, creating additional personal-data exposure?
-- What local consultation obligations apply in Germany, Poland, and Spain for works councils, unions, or employee representatives before introducing AI-assisted ranking in a redundancy process?
-- What retention periods are planned for source data, model outputs, and decision records, and how will litigation holds or employee appeals affect deletion?
-- Assumption to confirm: managers retain the formal final decision, but the AI ranking is expected to materially influence shortlist creation or prioritisation for redundancy.
+- Is the proposed ranking intended to be the primary basis for redundancy selection, or only one input among documented non-AI criteria?
+- What exact absence fields would be used, and could they reveal sickness, disability, pregnancy, union leave, or other protected/health-related information?
+- Were call transcripts originally collected and notified for quality assurance only, or also for HR evaluation and dismissal-related decision-making?
+- What local employee-representation bodies apply in each country (for example works councils), and have any consultation/co-determination obligations been assessed?
+- Will any data or model operations be hosted or accessed outside the EEA, including by the vendor's support or engineering teams?
+- Is a third-party vendor involved for transcript scoring or ranking, and if so, can it provide processor terms, audit rights, explainability documentation, and EU AI Act/GDPR support commitments?
+- What retention period is planned for the ranking outputs, source data, manager justifications, and challenge/appeal records?
+- Assumption to validate: the company is subject to GDPR and the planned use concerns employees located in Germany, Poland, and Spain, with managers retaining nominal final authority.
 
 ### Adoption & Change Management specialist
 
-- **ADOPT-1 Severe employee trust and fairness backlash** (likelihood high, impact high): Using AI to rank named employees for redundancy in a highly sensitive restructuring is likely to be seen by staff as dehumanising and pre-judged, especially where the inputs include absence records and call-transcript scores that employees may not view as fair measures of redundancy selection. Even if managers retain the formal final decision, employees may reasonably believe the outcome was effectively decided by the model, undermining trust in leadership and the process.
-- **ADOPT-2 Manager over-reliance on the model** (likelihood high, impact high): In a time-pressured restructuring, managers may defer to the ranking to create consistency or reduce personal accountability, turning a nominally advisory tool into the de facto decision-maker. This is especially likely if the model output appears precise or comparative across all 300 employees.
-- **ADOPT-3 Works council and employee representative resistance** (likelihood high, impact high): In Germany, Poland, and Spain, employee representatives are likely to scrutinise or oppose AI use in redundancy selection if they perceive it as opaque, unfair, or introduced without meaningful consultation. Resistance at this stage could delay the restructuring, harden employee opposition, and increase disputes even before individual decisions are communicated.
-- **ADOPT-4 Inconsistent application across countries and management layers** (likelihood medium, impact high): The same AI-assisted process may be interpreted and applied differently across Germany, Poland, and Spain, and across local managers, creating perceptions that some employees were subject to a harsher or more automated process than others. In a cross-country redundancy exercise, inconsistency can quickly undermine confidence in the overall legitimacy of the programme.
-- **ADOPT-5 Insufficient grievance handling and morale damage** (likelihood high, impact high): If employees cannot understand or contest how AI-informed rankings affected their selection, grievances are likely to increase and morale among both exiting and retained staff may deteriorate sharply. The use of AI in layoffs can also damage trust beyond the immediate process, affecting engagement and confidence in future people decisions.
+- **ADOPT-1 Perceived unfairness will trigger distrust and backlash** (likelihood high, impact high): Using AI to help rank employees for redundancy based on performance, absence, and call-transcript scores is likely to be seen by employees, works councils, and managers in Germany, Poland, and Spain as an opaque and dehumanising way to decide who leaves during an already high-stress restructuring.
+- **ADOPT-2 Manager override may be nominal rather than meaningful** (likelihood high, impact high): If managers are told they retain the final decision but are not equipped, expected, or safe to challenge AI rankings, employees and representatives will view the human review as a rubber stamp and managers may defer to the model to avoid accountability.
+- **ADOPT-3 Works councils and employee representatives may resist the process and undermine adoption** (likelihood high, impact high): In a multi-country restructuring, employee representatives are likely to see AI-assisted redundancy selection as a major change to decision-making power and procedural fairness, creating a high risk of formal challenge, delay, and deterioration in labour relations if they are engaged too late or too superficially.
+- **ADOPT-4 Restructuring morale and confidence in leadership may deteriorate beyond the directly affected group** (likelihood high, impact medium): Even employees who remain may interpret AI-assisted redundancy selection as evidence that leadership is outsourcing difficult people decisions to a system, reducing trust in HR and management and harming engagement, retention, and cooperation during the transition.
 
 _Adoption & Change Management: risk → mitigation map_
 
 ```mermaid
 flowchart LR
-    ADOPT_1["ADOPT-1: Severe employee trust and fairness backlash"]:::critical
-    ADOPT_2["ADOPT-2: Manager over-reliance on the model"]:::critical
-    ADOPT_3["ADOPT-3: Works council and employee representative resistance"]:::critical
-    ADOPT_4["ADOPT-4: Inconsistent application across countries and management lay…"]:::high
-    ADOPT_5["ADOPT-5: Insufficient grievance handling and morale damage"]:::critical
-    M1("Define and communicate a clear human-led selection framework that exp…")
+    ADOPT_1["ADOPT-1: Perceived unfairness will trigger distrust and backlash"]:::critical
+    ADOPT_2["ADOPT-2: Manager override may be nominal rather than meaningful"]:::critical
+    ADOPT_3["ADOPT-3: Works councils and employee representatives may resist the p…"]:::critical
+    ADOPT_4["ADOPT-4: Restructuring morale and confidence in leadership may deteri…"]:::high
+    M1("Use a communication approach that clearly states what the model does…")
     ADOPT_1 --> M1
-    M2("Avoid presenting a single ranked list as the primary decision artifac…")
+    M2("Create a visible review and challenge process so affected employees a…")
     ADOPT_1 --> M2
-    M3("Prepare a country-specific communications plan for affected employees…")
-    ADOPT_1 --> M3
-    M4("Train managers and HR explicitly on automation bias, appropriate use…")
+    M3("Require managers to document clear case-specific reasons when followi…")
+    ADOPT_2 --> M3
+    M4("Train managers on how to interpret rankings, when override is expecte…")
     ADOPT_2 --> M4
-    M5("Require a structured review template that records where managers agre…")
-    ADOPT_2 --> M5
-    M6("Introduce senior HR or panel calibration reviews to challenge cases w…")
-    ADOPT_2 --> M6
-    M7("Engage works councils or employee representatives early with a transp…")
-    ADOPT_3 --> M7
-    M8("Provide representatives with understandable documentation on the sele…")
-    ADOPT_3 --> M8
-    M9("Consider whether the tool should be excluded from final selection dec…")
-    ADOPT_3 --> M9
-    M10("Set one cross-country decision standard for how model outputs may be…")
-    ADOPT_4 --> M10
-    M11("Run mandatory calibration sessions for HR and managers across all thr…")
-    ADOPT_4 --> M11
-    M12("Audit a sample of cases during the process to check whether managers…")
-    ADOPT_4 --> M12
-    M13("Create a dedicated challenge and appeals process with clear timelines…")
-    ADOPT_5 --> M13
-    M14("Prepare managers and HR for difficult conversations, including how to…")
-    ADOPT_5 --> M14
-    M15("Track post-announcement sentiment, disputes, and manager feedback so…")
-    ADOPT_5 --> M15
+    M5("Engage works councils or employee representatives early with a concre…")
+    ADOPT_3 --> M5
+    M6("Agree in advance on consultation, documentation, and challenge mechan…")
+    ADOPT_3 --> M6
+    M7("Separate the restructuring narrative from the technology narrative: l…")
+    ADOPT_4 --> M7
+    M8("Provide managers and HR with talking points, FAQs, and escalation rou…")
+    ADOPT_4 --> M8
     classDef critical fill:#f8d7da,stroke:#b02a37,color:#000
     classDef high fill:#fde2c8,stroke:#d9480f,color:#000
 ```
 
 Open questions:
-- What is the planned role of the AI output in practice: advisory input, shortlist generation, or a full ranked list used as the starting point for redundancy decisions?
-- What consultation rights or expectations apply with works councils, unions, or employee representatives in Germany, Poland, and Spain, and have they already been engaged?
-- What training is planned for managers and HR on interpreting the model output, avoiding automation bias, and documenting independent decision-making?
-- How will the organisation explain the use of performance data, absence records, and call-transcript quality scores to employees, and which of these criteria are already accepted in existing performance-management processes?
-- What grievance, appeal, or challenge mechanism will be available to affected employees, and what explanation of the AI's role does the organisation intend to provide in individual cases?
-- Assumption to confirm: the organisation aims to use one broadly standardised selection approach across all three countries rather than materially different local processes.
+- What is the intended role of the model in practice: advisory input, ranked shortlist, or primary basis for manager decisions?
+- How much discretion will managers actually have, and what governance or documentation will be required when they follow or override the ranking?
+- What consultation obligations and current relationship dynamics exist with works councils or employee representatives in Germany, Poland, and Spain?
+- How will employees be told which data sources were used, how they affected decisions, and how they can challenge incorrect or incomplete information?
+- What appeals, grievance, or review mechanisms are planned for affected employees before decisions become final?
+- What training is planned for managers and HR on interpreting model outputs, explaining decisions, handling objections, and avoiding overreliance on the ranking?
+- Has the organisation already assessed employee sentiment and trust levels toward HR, leadership, and AI use in people decisions, or should low trust be assumed during this restructuring?
+- Will the organisation measure post-announcement impacts such as appeal volume, manager override rates, employee sentiment, regretted attrition, and confidence in leadership to judge whether the approach is causing adoption or trust damage?
 
 ### Synthesizer: overlaps and conflicts resolved
 
-- Merged technical findings on inconsistent data and proxy bias into one cross-country ranking-quality risk because they arise from the same underlying comparability problem.
-- Merged explainability and vendor/audit issues into one auditability risk because both affect the ability to reconstruct and defend the ranking.
-- Kept regulatory exposure and unlawful data processing as separate risks because one concerns the legality of the AI employment use itself, while the other concerns the permissibility of specific data fields and repurposing.
-- Treated the presence of formal manager sign-off as insufficient to reduce regulatory or oversight risk, because the findings consistently indicate the AI may still materially influence the decision.
+- I merged the technical concern about proxy bias with the security concern about intrusive data use because both stem from the same underlying issue: the chosen inputs are not clearly suitable or lawful for redundancy selection.
+- I treated the process as high-risk despite formal manager final authority, because the findings consistently indicate that nominal human review may not prevent AI-driven influence from being decisive in practice.
+- I prioritized the more cautious assessment on legality and privacy, assuming the use of absence and transcript data is high-risk until a country-specific DPIA and labor-law review prove otherwise.
+- I combined adoption backlash with consultation and transparency risks, since employee distrust and representative resistance are likely consequences of the same opaque decision process.
 
 </details>

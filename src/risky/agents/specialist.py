@@ -7,7 +7,7 @@ from risky.agents.schema import STR, UNTRUSTED_INPUT_NOTE, arr, enum, obj
 from risky.llm import LLM
 from risky.models import LEVELS, Risk, SpecialistReport, Subtask
 
-MAX_RISKS = 5
+MAX_RISKS = 4
 
 
 @dataclass(frozen=True)
@@ -56,8 +56,8 @@ class SpecialistAgent:
             "Do not discuss risks outside your scope; other specialists cover them.\n\n"
             "Rules:\n"
             f"- Report at most {MAX_RISKS} of the most material risks, most important first.\n"
-            "- Each risk: short title, one or two sentence description specific to this initiative "
-            "(no generic boilerplate), likelihood and impact (low/medium/high), and one to three "
+            "- Each risk: short title, one-sentence description specific to this initiative "
+            "(no generic boilerplate), likelihood and impact (low/medium/high), and one or two "
             "concrete mitigations.\n"
             "- open_questions: facts you would need from the organisation to sharpen the assessment. "
             "State assumptions there instead of inventing facts.\n"

@@ -175,3 +175,17 @@ def test_planner_parses_heavy_model_request():
     plan = PlannerAgent.parse(data, "q")
     assert plan.subtasks[0].heavy_model_reason == "flagged as sensitive by the planner"
     assert plan.subtasks[1].heavy_model_reason is None
+
+
+def test_synthesizer_parse_enforces_output_limits():
+    from risky.agents.synthesizer import MAX_KEY_RISKS, MAX_MITIGATIONS, MAX_OPEN_QUESTIONS
+
+    data = SYNTH | {
+        "key_risks": [{"title": f"r{i}", "description": "d", "severity": "low", "domains": []} for i in range(9)],
+        "mitigations": [{"action": f"m{i}", "addresses": [1]} for i in range(9)],
+        "open_questions": [f"q{i}?" for i in range(9)],
+    }
+    report = SynthesizerAgent.parse(data)
+    assert len(report.key_risks) == MAX_KEY_RISKS == 5
+    assert len(report.mitigations) == MAX_MITIGATIONS == 6
+    assert len(report.open_questions) == MAX_OPEN_QUESTIONS == 5

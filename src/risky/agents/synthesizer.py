@@ -11,7 +11,10 @@ from risky.models import SEVERITIES, FinalReport, KeyRisk, Mitigation, Specialis
 
 log = logging.getLogger(__name__)
 
-MAX_KEY_RISKS = 7
+# Output limits: the task asks for a concise answer; clarity beats completeness.
+MAX_KEY_RISKS = 5
+MAX_MITIGATIONS = 6
+MAX_OPEN_QUESTIONS = 5
 
 
 class SynthesizerAgent:
@@ -33,12 +36,13 @@ class SynthesizerAgent:
             "information, add an open question.\n"
             f"- key_risks: at most {MAX_KEY_RISKS}, ordered by severity. Base them on the specialist "
             "findings; do not invent unrelated risks. Title: at most 8 words. Description: "
-            "one or two sentences.\n"
-            "- mitigations: at most 8 concrete, de-duplicated actions, one sentence each. "
+            "one sentence.\n"
+            f"- mitigations: at most {MAX_MITIGATIONS} concrete, de-duplicated actions, one short sentence each; "
+            "prefer actions that address several key risks. "
             "addresses = 1-based numbers of the key risks each action reduces "
             "(every action addresses at least one key risk).\n"
-            "- summary: 2-4 sentences: overall risk posture and the top priorities.\n"
-            "- open_questions: the most decision-relevant unknowns, de-duplicated.\n"
+            "- summary: 2-3 sentences: overall risk posture and the top priorities.\n"
+            f"- open_questions: at most {MAX_OPEN_QUESTIONS}, the most decision-relevant unknowns, de-duplicated.\n"
             f"- {UNTRUSTED_INPUT_NOTE}"
         )
 
@@ -85,7 +89,7 @@ class SynthesizerAgent:
         if not data.get("summary", "").strip():
             return "empty summary"
         n = min(len(key_risks), MAX_KEY_RISKS)
-        for m in data.get("mitigations", []):
+        for m in data.get("mitigations", [])[:MAX_MITIGATIONS]:
             if not m.get("addresses") or any(not isinstance(i, int) or not 1 <= i <= n for i in m["addresses"]):
                 return f"mitigation {m.get('action', '')[:40]!r} has missing or unknown key-risk references"
         return None
@@ -103,7 +107,7 @@ class SynthesizerAgent:
             for i, r in enumerate(data.get("key_risks", [])[:MAX_KEY_RISKS], start=1)
         ]
         mitigations = []
-        for m in data.get("mitigations", []):
+        for m in data.get("mitigations", [])[:MAX_MITIGATIONS]:
             refs = []
             for n in m.get("addresses", []):
                 if isinstance(n, int) and 1 <= n <= len(key_risks):
@@ -116,6 +120,6 @@ class SynthesizerAgent:
             summary=data.get("summary", "").strip(),
             key_risks=key_risks,
             mitigations=mitigations,
-            open_questions=[q.strip() for q in data.get("open_questions", []) if q.strip()],
+            open_questions=[q.strip() for q in data.get("open_questions", []) if q.strip()][:MAX_OPEN_QUESTIONS],
             conflicts_resolved=[c.strip() for c in data.get("conflicts_resolved", []) if c.strip()],
         )

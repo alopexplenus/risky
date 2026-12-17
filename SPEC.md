@@ -65,7 +65,7 @@ Every agent makes one LLM call, which may be escalated once (§6.1). Its input a
 ### 5.2 Specialists (one per domain)
 - **Responsibility:** identify the most material risks within a single domain.
 - **Input:** the refined question plus *only its own* subtask instructions. A specialist never sees the other specialists' output.
-- **Output:** up to 5 risks `{title, description, likelihood, impact, mitigations[]}` and a list of open questions. IDs (`TECH-1`, `SEC-2`, …) are assigned by code, not by the model.
+- **Output:** up to 4 risks `{title, description, likelihood, impact, mitigations[]}` and a list of open questions. IDs (`TECH-1`, `SEC-2`, …) are assigned by code, not by the model.
 - **Does not:** comment on other domains.
 
 Specialists are implemented as one class parameterized by a domain definition (key, title, focus). Adding a domain is a data change.
@@ -73,7 +73,7 @@ Specialists are implemented as one class parameterized by a domain definition (k
 ### 5.3 Synthesizer
 - **Responsibility:** turn the specialist findings into one coherent answer.
 - **Input:** the refined question and all successful specialist reports.
-- **Output:** a summary, up to 7 key risks `{title, description, severity, domains[]}`, mitigations `{action, addresses[]}` that reference key risks by number, open questions, and `conflicts_resolved` (a log of its merge and contradiction decisions).
+- **Output:** a summary, up to 5 key risks `{title, description, severity, domains[]}`, up to 6 mitigations `{action, addresses[]}` that reference key risks by number, open questions, and `conflicts_resolved` (a log of its merge and contradiction decisions).
 - **Rules:** merge duplicates across domains, settle contradictions by choosing the more cautious assessment and recording the decision, and stay grounded in the specialist findings.
 
 ## 6. Orchestration
@@ -116,10 +116,12 @@ Limits and fallbacks:
 
 The report uses exactly these Markdown chapters, in this order:
 
-1. **Summary**: 2–4 sentences, plus a note if part of the analysis is missing.
-2. **Key Risks**: `R1…Rn` with severity and the domains involved.
-3. **Recommended Mitigations**: each action lists the key risks it addresses, followed by a Mermaid *risk → mitigation* flowchart with nodes coloured by severity.
-4. **Open Questions**: the unknowns that matter most for the decision.
+1. **Summary**: 2–3 sentences, plus a note if part of the analysis is missing.
+2. **Key Risks**: up to 5 (`R1…R5`), each with severity, the domains involved and a one-sentence description.
+3. **Recommended Mitigations**: up to 6 actions. Each action lists the key risks it addresses, followed by a Mermaid *risk → mitigation* flowchart with nodes coloured by severity.
+4. **Open Questions**: up to 5, the unknowns that matter most for the decision.
+
+The limits are enforced both in the prompts and when parsing, because the brief values clarity over completeness. A report is typically 500–700 words.
 
 **Diagram rule:** a diagram is emitted only when there is structure to show, meaning at least one risk is linked to a mitigation. Labels are sanitized and truncated. Links to risks that don't exist are dropped. Specialist reports in verbose mode get their own diagram, rendered the same way.
 
