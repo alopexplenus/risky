@@ -49,4 +49,5 @@ Flow (`orchestrator.py`): planner → specialists in parallel (ThreadPoolExecuto
 - The final report must keep exactly four chapters, in order: Summary, Key Risks, Recommended Mitigations, Open Questions (asserted in tests).
 - `mystuff/` is the user's private folder (globally git-ignored), it is readable to you, but use it only if instructed. 
 - Stage files by name and not wildcards.
+- `.claude/settings.json` registers `scripts/guard_api_calls.py` as a PreToolUse hook. It turns commands that spend the OpenAI key (`risky …`, `pytest --live/--write-examples`, anything hitting `api.openai.com`) into a permission prompt. Don't work around it (for example by calling the API from an ad-hoc Python snippet); ask the user instead. When adding a new way to call the API, extend the script and `tests/test_guard_api_calls.py`.
 - The session's GitHub token lacks `workflow` scope. Pushes that touch `.github/workflows/` must be done by the user.
