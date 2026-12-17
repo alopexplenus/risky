@@ -11,12 +11,23 @@ uv run pytest                             # offline, no API key needed
 uv run pytest tests/test_orchestrator.py::test_planner_failure_falls_back_to_all_specialists
 uv run ruff check . && uv run ruff format --check .
 uv run mypy                               # strict on src/, relaxed for tests/
-RISKY_ESCALATION_MODEL=gpt-5.4 uv run pytest tests/test_cases.py --write-examples   # live: regenerates examples/ (costs money)
 ```
 
 CI (`.github/workflows/ci.yml`) runs `uv sync --locked`, ruff check, ruff format check, mypy and pytest. Run all of them before committing.
 
-A real run makes up to 5 OpenAI calls (plus up to `RISKY_MAX_ESCALATIONS` if escalation is enabled) against a shared, budget-limited key (`OPENAI_API_KEY` in `.env`). Don't run the real pipeline unless it's needed; the tests cover behaviour with a fake LLM. Live tests (`-m live`, enabled by `--live`/`--write-examples` via `tests/conftest.py`) are the only ones that call the API or write files. They must never run in CI; the conftest refuses them when `CI` is set, so don't add them to the workflow. `cases/NN-*.md` are passed verbatim, so keep expectations in `cases/README.md`, never in the prompts, since they would steer the planner.
+A real run makes up to 5 OpenAI calls (plus up to `RISKY_MAX_ESCALATIONS` if escalation is enabled) against a shared, budget-limited key (`OPENAI_API_KEY` in `.env`). Don't run the real pipeline unless it's needed; the tests cover behaviour with a fake LLM. Live tests are the only ones that call the API (see "Examples workflow").
+
+## Examples workflow
+
+`cases/NN-name.md` holds input prompts; `examples/NN-name.md` holds the committed real outputs for them; the README's "Examples" table links each one. `tests/test_cases.py` connects the two.
+
+1. **Add or edit a case.** Write `cases/NN-kebab-name.md` containing only the prompt: it's passed to the CLI verbatim, at most 4,000 characters. Put the intent and the expected heavier-model upgrades in the table in `cases/README.md`, never in the prompt, because it would steer the planner. `test_there_are_five_cases` asserts the count, so update it when adding or removing cases. Offline tests (`uv run pytest`) check every case automatically.
+2. **Check live, without writing anything:** `RISKY_ESCALATION_MODEL=gpt-5.4 uv run pytest tests/test_cases.py --live`. It asserts each report has the four chapters.
+3. **Regenerate examples:** the same command with `--write-examples`, which overwrites `examples/<case>.md`. To redo a single case, add `-k <word from its name>`, e.g. `-k employee`. Keep `RISKY_ESCALATION_MODEL=gpt-5.4` and the default budget so examples stay comparable with the README's description.
+4. **Review before committing:** check the "Heavier model used for" line against `cases/README.md`, and update the README Examples table (and `cases/README.md` if the planner consistently decides differently). Don't hand-edit report content; regenerate instead. Titles come from `case_title()`; add acronyms to `ACRONYMS` there.
+5. **Commit** the case, the example and the README/`cases/README.md` changes together.
+
+Rules: live runs cost money on the shared key, so get the user's go-ahead first and prefer `-k` for single cases (a full run is 5 pipelines, about 3 minutes). Live tests must never run in CI: `tests/conftest.py` refuses `--live`/`--write-examples` when `CI` is set, and the workflow runs plain `pytest`, so don't add them there. The example renderer (`render_example`) lives in the test module and uses `Orchestrator.run_detailed()` and `build_llm()`, so changes to `RunResult` or escalation tracking need a matching update there.
 
 ## Architecture
 
