@@ -1,0 +1,91 @@
+# risky: Multi-Agent Risk Analysis Assistant
+
+`risky` is a framework-less Python CLI. A planner, three domain specialists and a synthesizer work together to turn a business question into a structured risk analysis with four chapters: Summary, Key Risks, Recommended Mitigations, Open Questions. It includes a Mermaid risk → mitigation diagram.
+
+See [`SPEC.md`](SPEC.md) for the full specification and [`examples/document-review.md`](examples/document-review.md) for a real output.
+
+## Agent constellation
+
+```mermaid
+flowchart LR
+    U([User question]) --> P[Planner]
+    P -- "subtask: technical" --> T[Technical specialist]
+    P -- "subtask: security" --> S[Security & Compliance specialist]
+    P -- "subtask: adoption" --> A[Adoption & Change specialist]
+    T -- risks + open questions --> Y[Synthesizer]
+    S -- risks + open questions --> Y
+    A -- risks + open questions --> Y
+    Y --> R[[Renderer: Markdown + Mermaid]]
+    R --> O([stdout])
+
+    classDef agent fill:#e7f1ff,stroke:#1c64c4,color:#000
+    class P,T,S,A,Y agent
+```
+
+```mermaid
+sequenceDiagram
+    participant CLI
+    participant O as Orchestrator (code)
+    participant P as Planner
+    participant Sp as Specialists ×3
+    participant Sy as Synthesizer
+    CLI->>O: question
+    O->>P: question
+    P-->>O: plan (in_scope, refined question, subtasks)
+    par one thread per subtask
+        O->>Sp: refined question + own subtask only
+        Sp-->>O: risks, mitigations, open questions
+    end
+    O->>Sy: refined question + all specialist reports
+    Sy-->>O: merged key risks, mitigations, conflicts resolved
+    O-->>CLI: Markdown report (stdout)
+```
+
+## Setup
+
+You need [uv](https://docs.astral.sh/uv/) and an OpenAI API key.
+
+```sh
+uv sync
+echo 'OPENAI_API_KEY=sk-...' > .env   # .env is git-ignored
+```
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OPENAI_API_KEY` | (required) | OpenAI API key |
+| `RISKY_MODEL` | `gpt-5.4-mini` | Model used by all agents |
+| `RISKY_TIMEOUT` | `90` | Per-request timeout in seconds |
+
+## Usage
+
+```sh
+uv run risky "We want to introduce an internal AI assistant for document review. What are the risks?"
+echo "What are the risks of moving our CI to self-hosted runners?" | uv run risky
+uv run risky --verbose "..." 2> trace.log > report.md
+```
+
+- **stdout:** only the report.
+- **stderr:** warnings and errors. With `--verbose` it also shows the plan, each specialist's findings with their own diagram, token usage per call, and the synthesizer's merge/conflict decisions.
+- **Exit codes:** `0` OK (or the question was out of scope), `1` runtime error, `2` usage error (empty or over 4,000 characters).
+
+A run makes at most 5 LLM calls and takes about 30 s. With the default model it uses about 10k tokens.
+
+## Tests
+
+```sh
+uv run pytest
+```
+
+The tests run without network access or an API key. A scripted fake LLM stands in for the model. They cover the CLI contract, the order of the report chapters, specialist isolation, all degraded paths (planner failure, specialist failure, out-of-scope question, bad references), Mermaid sanitization, and a check that every agent's JSON schema meets the strict Structured Outputs rules.
+
+
+## LLM limitations and how they are handled
+
+| Limitation | Handling |
+|---|---|
+| Malformed or off-schema output | Strict Structured Outputs, plus validation and normalization at parse time |
+| Hallucinated or generic risks | Specialists must be specific to the initiative and record assumptions as open questions; the synthesizer must stay grounded in the findings |
+| Inconsistent assessments across agents | One synthesis step with an explicit "prefer the cautious view, log the decision" rule |
+| Prompt injection via the question | Question wrapped in delimiters and treated as data in every system prompt (mitigated, not guaranteed) |
+| Transient API errors and cost | SDK retries (2, with backoff), per-request timeout, input length cap, fixed number of calls |
+| Non-determinism | Accepted. Tests assert structure and behaviour, not wording |
