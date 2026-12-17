@@ -74,7 +74,11 @@ A run makes at most 5 LLM calls and takes about 30 s. With the default model it 
 
 ```sh
 uv run pytest
+uv run ruff check . && uv run ruff format --check .   # lint + formatting
+uv run mypy                                          # strict type checking (src), relaxed for tests
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push to `main` and on pull requests.
 
 The tests run without network access or an API key. A scripted fake LLM stands in for the model. They cover the CLI contract, the order of the report chapters, specialist isolation, all degraded paths (planner failure, specialist failure, out-of-scope question, bad references), Mermaid sanitization, and a check that every agent's JSON schema meets the strict Structured Outputs rules.
 
