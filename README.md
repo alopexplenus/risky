@@ -74,6 +74,29 @@ uv run risky --verbose "..." 2> trace.log > report.md
 
 A run makes at most 5 calls to the primary model and takes about 30 s. With the default model it uses about 10k tokens. With escalation enabled, up to `RISKY_MAX_ESCALATIONS` calls may additionally go to the heavier model; each one is logged to stderr with its reason (see SPEC §6.1).
 
+## Running in Codespaces
+
+The repository's dev container (`.devcontainer/devcontainer.json`) sets up the codespace automatically. It uses a Python 3.12 image, the same version as CI, and runs `pipx install uv && uv sync` once when the codespace is created.
+
+1. **Store the API key as a personal Codespaces secret.** `.env` is git-ignored and never reaches the codespace.
+   - In your **account** settings, go to **Settings → Codespaces → Secrets → New secret** (github.com/settings/codespaces). Don't use the repository's settings.
+   - Name: `OPENAI_API_KEY`. Repository access: this repository only.
+   - Optionally add `RISKY_ESCALATION_MODEL` (e.g. `gpt-5.4`) the same way, or `export` it in the terminal.
+2. **Create the codespace:** **Code → Codespaces → Create codespace on main**, and wait for the setup command to finish.
+3. **Run** as usual: `uv run pytest`, `uv run risky "…"`.
+
+**Who can use the key:** a *personal* secret is injected only into codespaces **you** create, and only for the repositories you selected. Other people's codespaces, forks and CI never receive it. A *repository* Codespaces secret (repo **Settings → Secrets and variables → Codespaces**) would be available to everyone who creates a codespace on the repo, so don't use one for the shared key.
+
+What a personal secret does *not* protect against:
+- Code you run in your codespace can read the key, so only run code you trust.
+- Sharing a running codespace (e.g. Live Share) shares its environment.
+- Commands like `env` print the key into the terminal; `risky` itself never prints it.
+
+**Other notes:**
+- If you add or change the secret while a codespace is running, restart the codespace to pick it up.
+- Codespace compute time counts against your GitHub quota, separately from the OpenAI cost. Stop the codespace when you're done.
+- Claude Code inside a codespace also gets the API-key guard hook (`.claude/settings.json`). It only needs `python3`; start Claude in the repository root (`/workspaces/<repo>`).
+
 ## Examples
 
 Real outputs for the five inputs in [`cases/`](cases/). Runs used `gpt-5.4-mini` with escalation to `gpt-5.4`, capped at 2 calls per run. Each example shows the input, which calls used the heavier model and why, the report with its risk → mitigation diagram, and, collapsed, the plan and each specialist's findings with their own diagrams.
