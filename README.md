@@ -57,8 +57,8 @@ Configuration is read from environment variables. A `.env` file in the working d
 | `OPENAI_API_KEY` | (required) | OpenAI API key |
 | `RISKY_MODEL` | `gpt-5.4-mini` | Model used by all agents |
 | `RISKY_TIMEOUT` | `90` | Per-request timeout in seconds |
-| `RISKY_ESCALATION_MODEL` | (unset: escalation off) | Heavier model that retries a call once when the primary model's output is unusable or fails the agent's quality check |
-| `RISKY_MAX_ESCALATIONS` | `3` | Maximum escalated calls per run |
+| `RISKY_ESCALATION_MODEL` | (unset: escalation off) | Heavier model. Used from the start for specialist subtasks the planner flags as sensitive or controversial, and to retry a call once when the primary model's output is unusable or fails the agent's quality check |
+| `RISKY_MAX_ESCALATIONS` | `2` | Maximum heavier-model calls per run (upgrades and retries combined) |
 
 ## Usage
 

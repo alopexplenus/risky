@@ -10,6 +10,7 @@ SEVERITIES = ["low", "medium", "high", "critical"]
 class Subtask:
     domain: str
     instructions: str
+    heavy_model_reason: str | None = None  # set when the planner requests the heavier model
 
 
 @dataclass(frozen=True)

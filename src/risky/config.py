@@ -6,15 +6,18 @@ from pathlib import Path
 
 DEFAULT_MODEL = "gpt-5.4-mini"
 DEFAULT_TIMEOUT_S = 90.0
-DEFAULT_MAX_ESCALATIONS = 3
+DEFAULT_MAX_ESCALATIONS = 2
 
 # Single source of truth for supported variables; used by load_config() and `risky --help`.
 ENV_VARS: list[tuple[str, str]] = [
     ("OPENAI_API_KEY", "OpenAI API key (required)"),
     ("RISKY_MODEL", f"model used by all agents (default: {DEFAULT_MODEL})"),
     ("RISKY_TIMEOUT", f"per-request timeout in seconds (default: {DEFAULT_TIMEOUT_S:g})"),
-    ("RISKY_ESCALATION_MODEL", "heavier model for retrying bad outputs (default: unset = escalation off)"),
-    ("RISKY_MAX_ESCALATIONS", f"max escalated calls per run (default: {DEFAULT_MAX_ESCALATIONS})"),
+    (
+        "RISKY_ESCALATION_MODEL",
+        "heavier model for flagged sensitive subtasks and retries of bad outputs (default: unset = escalation off)",
+    ),
+    ("RISKY_MAX_ESCALATIONS", f"max heavier-model calls per run (default: {DEFAULT_MAX_ESCALATIONS})"),
 ]
 
 

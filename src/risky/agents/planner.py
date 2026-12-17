@@ -31,6 +31,11 @@ class PlannerAgent:
             "- Create one subtask per relevant specialist (usually all of them; skip a domain only if "
             "it is clearly irrelevant). Instructions must name the concrete aspects of the initiative "
             "that specialist should examine.\n"
+            "- needs_heavy_model: true only if the question is explicitly sensitive, controversial or "
+            "high-stakes *for that specialist's domain* (e.g. special-category personal data or legal "
+            "exposure for security; layoffs, surveillance of employees or works-council issues for "
+            "adoption). Otherwise false. Most subtasks should be false. heavy_model_reason: one short "
+            'sentence naming the specific sensitivity, or "" if false.\n'
             f"- {UNTRUSTED_INPUT_NOTE}"
         )
 
@@ -39,7 +44,14 @@ class PlannerAgent:
             in_scope=BOOL,
             rejection_reason=STR,
             refined_question=STR,
-            subtasks=arr(obj(domain=enum(list(DOMAINS)), instructions=STR)),
+            subtasks=arr(
+                obj(
+                    domain=enum(list(DOMAINS)),
+                    instructions=STR,
+                    needs_heavy_model=BOOL,
+                    heavy_model_reason=STR,
+                )
+            ),
         )
 
     def run(self, question: str) -> Plan:
@@ -69,7 +81,16 @@ class PlannerAgent:
                 log.warning("planner: dropping invalid/duplicate subtask for domain %r", domain)
                 continue
             seen.add(domain)
-            subtasks.append(Subtask(domain=domain, instructions=st.get("instructions", "").strip()))
+            heavy_reason = None
+            if st.get("needs_heavy_model"):
+                heavy_reason = (st.get("heavy_model_reason") or "").strip() or "flagged as sensitive by the planner"
+            subtasks.append(
+                Subtask(
+                    domain=domain,
+                    instructions=st.get("instructions", "").strip(),
+                    heavy_model_reason=heavy_reason,
+                )
+            )
         return Plan(
             in_scope=bool(data.get("in_scope", True)),
             question=(data.get("refined_question") or "").strip() or question,

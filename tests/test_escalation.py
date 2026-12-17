@@ -145,7 +145,7 @@ def clean_env(monkeypatch, tmp_path):
 
 def test_escalation_disabled_unless_model_set(clean_env):
     cfg = load_config()
-    assert cfg.escalation_model is None and cfg.max_escalations == DEFAULT_MAX_ESCALATIONS == 3
+    assert cfg.escalation_model is None and cfg.max_escalations == DEFAULT_MAX_ESCALATIONS == 2
     clean_env.setenv("RISKY_ESCALATION_MODEL", "  ")
     assert load_config().escalation_model is None
     clean_env.setenv("RISKY_ESCALATION_MODEL", "gpt-heavy")
@@ -157,3 +157,65 @@ def test_invalid_max_escalations_is_config_error(clean_env, value):
     clean_env.setenv("RISKY_MAX_ESCALATIONS", value)
     with pytest.raises(ConfigError, match="RISKY_MAX_ESCALATIONS"):
         load_config()
+
+
+# --- planner-requested upgrades (start on the heavier model) ---
+
+
+def test_upgrade_goes_straight_to_fallback_and_uses_budget():
+    primary = FakeLLM({"a": OK})
+    fallback = FakeLLM({"a": {"value": 2}})
+    llm = EscalatingLLM(primary, fallback, max_escalations=3)
+    assert llm.complete_json(name="a", upgrade="health data", **CALL) == {"value": 2}
+    assert primary.calls == []
+    assert llm.escalations == [("a", "planner requested heavier model: health data")]
+
+
+def test_upgrade_ignored_when_escalation_off():
+    llm = EscalatingLLM(FakeLLM({"a": OK}), None, max_escalations=3)
+    assert llm.complete_json(name="a", upgrade="sensitive", **CALL) == OK
+    assert llm.escalations == []
+
+
+def test_upgrade_falls_back_to_primary_when_budget_spent(caplog):
+    primary = FakeLLM({"b": OK})
+    fallback = FakeLLM({"a": OK})
+    llm = EscalatingLLM(primary, fallback, max_escalations=1)
+    llm.complete_json(name="a", upgrade="first", **CALL)
+    with caplog.at_level(logging.WARNING):
+        assert llm.complete_json(name="b", upgrade="second", **CALL) == OK
+    assert "not upgrading b" in caplog.text
+    assert [name for name, _ in primary.calls] == ["b"]
+
+
+def test_upgraded_call_is_not_escalated_again():
+    fallback = FakeLLM({"a": BadOutputError("bad heavy output")})
+    llm = EscalatingLLM(FakeLLM({"a": OK}), fallback, max_escalations=3)
+    with pytest.raises(BadOutputError, match="bad heavy output"):
+        llm.complete_json(name="a", upgrade="sensitive", **CALL)
+    assert len(fallback.calls) == 1 and len(llm.escalations) == 1
+
+
+def test_planner_flag_upgrades_only_that_specialist_not_synthesizer():
+    plan = default_responses()["planner"] | {
+        "subtasks": [
+            {
+                "domain": d,
+                "instructions": f"look at {d}",
+                "needs_heavy_model": d == "security",
+                "heavy_model_reason": "employee health data" if d == "security" else "",
+            }
+            for d in DOMAINS
+        ]
+    }
+    clean_synth = default_responses()["synthesizer"] | {"mitigations": [{"action": "Fix", "addresses": [1]}]}
+    primary = FakeLLM(default_responses(planner=plan, synthesizer=clean_synth))
+    fallback = FakeLLM({"specialist_security": specialist_output("security")})
+    llm = EscalatingLLM(primary, fallback, max_escalations=3)
+
+    Orchestrator(llm).run("q")
+
+    assert [name for name, _ in fallback.calls] == ["specialist_security"]
+    assert "specialist_security" not in [name for name, _ in primary.calls]
+    assert primary.calls[-1][0] == "synthesizer"
+    assert llm.escalations == [("specialist_security", "planner requested heavier model: employee health data")]

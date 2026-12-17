@@ -47,13 +47,21 @@ _FATAL_STATUSES = {401: "authentication failed", 403: "permission denied", 404: 
 
 class LLM(Protocol):
     def complete_json(
-        self, *, name: str, system: str, user: str, schema: dict[str, Any], check: Check | None = None
+        self,
+        *,
+        name: str,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        check: Check | None = None,
+        upgrade: str | None = None,
     ) -> dict[str, Any]:
         """Run one completion whose output must match `schema`.
 
         Raises LLMError for per-call failures and FatalAPIError for misconfiguration.
 
-        `check` is an optional quality check; implementations that cannot act on it may ignore it.
+        `check` is an optional quality check and `upgrade` an optional reason to use a heavier
+        model from the start; implementations that cannot act on them may ignore them.
         """
         ...
 
@@ -69,7 +77,14 @@ class OpenAILLM:
         self.model = model
 
     def complete_json(
-        self, *, name: str, system: str, user: str, schema: dict[str, Any], check: Check | None = None
+        self,
+        *,
+        name: str,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        check: Check | None = None,
+        upgrade: str | None = None,
     ) -> dict[str, Any]:
         try:
             resp = self._client.responses.create(
@@ -110,14 +125,20 @@ class OpenAILLM:
 
 
 class EscalatingLLM:
-    """Primary model first; on bad output or a failed quality check, retry once on `fallback`.
+    """Routes calls between a light primary model and an optional heavier `fallback` model.
 
-    - API errors are never escalated (the SDK already retried them; a bigger model won't help),
-      and FatalAPIError (bad key/model) always propagates.
-    - At most one escalation per call and `max_escalations` per instance. Create one instance
-      per run so the budget is per run. Thread-safe: specialists run concurrently.
-    - Without a fallback (or once the budget is spent), behaviour matches the plain primary
-      model: bad output raises, quality problems are logged and the output is used as is.
+    Two ways onto the heavier model, sharing one per-run budget (`max_escalations`):
+    - Reactive: the primary model's output is unusable (BadOutputError) or fails the
+      agent's quality check -> retry once on the heavier model.
+    - Proactive: the caller passes `upgrade=<reason>` (the planner flagged the subtask as
+      sensitive) -> start on the heavier model directly. There is nothing further to
+      escalate to, so such a call is never retried.
+
+    API errors are never escalated (the SDK already retried them; a bigger model won't help),
+    and FatalAPIError (bad key/model) always propagates. Create one instance per run so the
+    budget is per run. Thread-safe: specialists run concurrently. Without a fallback, or once
+    the budget is spent, behaviour matches the plain primary model: bad output raises,
+    quality problems are logged and the output is used as is.
     """
 
     def __init__(self, primary: LLM, fallback: LLM | None = None, max_escalations: int = 0):
@@ -128,38 +149,57 @@ class EscalatingLLM:
         self.escalations: list[tuple[str, str]] = []  # (call name, reason), for reporting
 
     def complete_json(
-        self, *, name: str, system: str, user: str, schema: dict[str, Any], check: Check | None = None
+        self,
+        *,
+        name: str,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        check: Check | None = None,
+        upgrade: str | None = None,
     ) -> dict[str, Any]:
-        try:
-            data = self.primary.complete_json(name=name, system=system, user=user, schema=schema)
-        except BadOutputError as exc:
-            reason = str(exc)
-            if not self._take_budget(name, reason):
-                raise
-        else:
-            problem = check(data) if check else None
-            if problem is None:
-                return data
-            reason = f"{name}: quality check failed: {problem}"
-            if not self._take_budget(name, reason):
-                log.warning("%s (no escalation available; using output as is)", reason)
-                return data
+        call: dict[str, Any] = {"name": name, "system": system, "user": user, "schema": schema}
 
+        if upgrade is not None:
+            if self.fallback is None:
+                log.debug("%s: heavier model requested (%s) but escalation is off", name, upgrade)
+            elif self._take_budget(name, f"planner requested heavier model: {upgrade}", verb="upgrading"):
+                return self._call_fallback(call, check)
+
+        try:
+            data = self.primary.complete_json(**call)
+        except BadOutputError as exc:
+            if not self._take_budget(name, str(exc)):
+                raise
+            return self._call_fallback(call, check)
+
+        problem = check(data) if check else None
+        if problem is None:
+            return data
+        reason = f"{name}: quality check failed: {problem}"
+        if not self._take_budget(name, reason):
+            log.warning("%s (no escalation available; using output as is)", reason)
+            return data
+        return self._call_fallback(call, check)
+
+    def _call_fallback(self, call: dict[str, Any], check: Check | None) -> dict[str, Any]:
         assert self.fallback is not None  # guaranteed by _take_budget
-        data = self.fallback.complete_json(name=name, system=system, user=user, schema=schema)
+        data = self.fallback.complete_json(**call)
         problem = check(data) if check else None
         if problem is not None:
-            log.warning("%s: escalated output still fails quality check (%s); using it anyway", name, problem)
+            log.warning(
+                "%s: heavier model's output fails quality check too (%s); using it anyway", call["name"], problem
+            )
         return data
 
-    def _take_budget(self, name: str, reason: str) -> bool:
+    def _take_budget(self, name: str, reason: str, verb: str = "escalating") -> bool:
         if self.fallback is None:
             return False
         with self._lock:
             if self._budget <= 0:
-                log.warning("escalation budget exhausted; not escalating %s", name)
+                log.warning("escalation budget exhausted; not %s %s", verb, name)
                 return False
             self._budget -= 1
             self.escalations.append((name, reason))
-        log.warning("escalating %s to heavier model: %s", name, reason)
+        log.warning("%s %s to heavier model: %s", verb, name, reason)
         return True

@@ -51,7 +51,7 @@ class FakeLLM:
         self.responses = responses  # name -> dict | Exception
         self.calls: list[tuple[str, str]] = []
 
-    def complete_json(self, *, name, system, user, schema, check=None):
+    def complete_json(self, *, name, system, user, schema, check=None, upgrade=None):
         self.calls.append((name, user))
         resp = self.responses[name]
         if isinstance(resp, Exception):
@@ -163,3 +163,15 @@ def test_fatal_api_error_in_specialist_aborts_instead_of_degrading():
     with pytest.raises(FatalAPIError):
         Orchestrator(llm).run("q")
     assert "synthesizer" not in [name for name, _ in llm.calls]
+
+
+def test_planner_parses_heavy_model_request():
+    data = PLAN | {
+        "subtasks": [
+            {"domain": "security", "instructions": "a", "needs_heavy_model": True, "heavy_model_reason": "  "},
+            {"domain": "adoption", "instructions": "b", "needs_heavy_model": False, "heavy_model_reason": "x"},
+        ]
+    }
+    plan = PlannerAgent.parse(data, "q")
+    assert plan.subtasks[0].heavy_model_reason == "flagged as sensitive by the planner"
+    assert plan.subtasks[1].heavy_model_reason is None

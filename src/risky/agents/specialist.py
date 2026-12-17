@@ -81,7 +81,12 @@ class SpecialistAgent:
     def run(self, question: str, subtask: Subtask) -> SpecialistReport:
         user = f"<question>\n{question}\n</question>\n\nYour assignment from the planner:\n{subtask.instructions}"
         data = self.llm.complete_json(
-            name=self.name, system=self.system_prompt(), user=user, schema=self.schema(), check=self.check
+            name=self.name,
+            system=self.system_prompt(),
+            user=user,
+            schema=self.schema(),
+            check=self.check,
+            upgrade=subtask.heavy_model_reason,
         )
         return self.parse(data)
 

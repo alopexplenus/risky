@@ -59,7 +59,7 @@ Every agent makes one LLM call, which may be escalated once (§6.1). Its input a
 ### 5.1 Planner
 - **Responsibility:** interpret the request, decide whether it is analyzable, and delegate.
 - **Input:** the raw question.
-- **Output:** `in_scope`, `rejection_reason`, `refined_question`, and a list of subtasks `{domain, instructions}`. Domains come from a fixed enum.
+- **Output:** `in_scope`, `rejection_reason`, `refined_question`, and a list of subtasks `{domain, instructions, needs_heavy_model, heavy_model_reason}`. Domains come from a fixed enum. `needs_heavy_model` asks for the heavier model for that specialist when the question is explicitly sensitive, controversial or high-stakes in that domain (§6.1).
 - **Does not:** analyze risks itself.
 
 ### 5.2 Specialists (one per domain)
@@ -88,7 +88,11 @@ question → Planner → [Specialists, run concurrently] → Synthesizer → ren
 
 ### 6.1 Model escalation
 
-All agents run on the light primary model. If `RISKY_ESCALATION_MODEL` is set, a call can be retried **once** on that heavier model. Escalation is implemented as a wrapper around the LLM interface (`EscalatingLLM`), so agents and orchestration stay unaware of it.
+All agents run on the light primary model by default. If `RISKY_ESCALATION_MODEL` is set, a call can reach that heavier model in two ways, which share one budget. Both are implemented as a wrapper around the LLM interface (`EscalatingLLM`), so the orchestrator stays unaware of them.
+
+**Proactive (planner-requested upgrade).** The planner flags individual specialist subtasks with `needs_heavy_model` and a reason, for example because the question involves special-category personal data or layoffs. Those specialists start on the heavier model directly. The LLM only *requests* the upgrade; code grants it if escalation is configured and budget remains, otherwise the specialist runs on the primary model. An upgraded call is never escalated again, because there is no heavier model to go to; if it fails, §8 applies. The planner and the synthesizer always start on the primary model. The synthesizer only coordinates (merges findings and settles contradictions), so it is not upgraded.
+
+**Reactive (retry once).** A call on the primary model may be retried once on the heavier model, depending on what went wrong:
 
 | Trigger | Escalated? |
 |---|---|
@@ -103,10 +107,10 @@ Quality checks are deterministic code, supplied by each agent; the model never j
 - **Synthesizer:** must return key risks and a summary, and every mitigation must reference existing key risks.
 
 Limits and fallbacks:
-- At most one escalation per call, and at most `RISKY_MAX_ESCALATIONS` (default 3) per run. The counter is shared by the concurrent specialists.
+- At most one heavier-model call per agent call, and at most `RISKY_MAX_ESCALATIONS` (default 2) per run, upgrades and retries combined. The counter is shared by the concurrent specialists. If requests exceed the budget, which ones get it depends on timing; the declined ones are logged.
 - With no escalation model, or once the budget is spent, behaviour is exactly as without escalation: bad output raises (and §8 applies), and a failed quality check is logged as a warning and the output is used as is.
 - If the escalated call fails, its error propagates and §8 applies. If its output still fails the quality check, it is used anyway with a warning.
-- Every escalation, and an exhausted budget, is logged to stderr as a warning with the reason; `--verbose` also lists the escalated calls at the end of the run.
+- Every upgrade and escalation, and an exhausted budget, is logged to stderr as a warning with the reason (for upgrades, the planner's); `--verbose` also lists them at the end of the run.
 
 ## 7. Output
 
@@ -145,3 +149,4 @@ The report uses exactly these Markdown chapters, in this order:
 - Assessments come from general model knowledge and can sound plausible but be generic or wrong. Open questions and the advisory framing are there to make that visible.
 - Likelihood, impact and severity ratings are qualitative LLM judgments, not calibrated scores.
 - Output varies from run to run. The same question can produce somewhat different risks.
+- Whoever writes the question can steer model upgrades, for example by calling the topic sensitive. Since the person asking also pays, and the per-run budget caps the cost, this is accepted.
