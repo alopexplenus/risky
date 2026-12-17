@@ -85,17 +85,8 @@ The repository's dev container (`.devcontainer/devcontainer.json`) sets up the c
 2. **Create the codespace:** **Code → Codespaces → Create codespace on main**, and wait for the setup command to finish.
 3. **Run** as usual: `uv run pytest`, `uv run risky "…"`.
 
-**Who can use the key:** a *personal* secret is injected only into codespaces **you** create, and only for the repositories you selected. Other people's codespaces, forks and CI never receive it. A *repository* Codespaces secret (repo **Settings → Secrets and variables → Codespaces**) would be available to everyone who creates a codespace on the repo, so don't use one for the shared key.
+Suggestion: Pipe your risky output to a markdown file in your codespace, so you can use the built-in viewer to see the rendered version with diagrams.
 
-What a personal secret does *not* protect against:
-- Code you run in your codespace can read the key, so only run code you trust.
-- Sharing a running codespace (e.g. Live Share) shares its environment.
-- Commands like `env` print the key into the terminal; `risky` itself never prints it.
-
-**Other notes:**
-- If you add or change the secret while a codespace is running, restart the codespace to pick it up.
-- Codespace compute time counts against your GitHub quota, separately from the OpenAI cost. Stop the codespace when you're done.
-- Claude Code inside a codespace also gets the API-key guard hook (`.claude/settings.json`). It only needs `python3`; start Claude in the repository root (`/workspaces/<repo>`).
 
 ## Examples
 
