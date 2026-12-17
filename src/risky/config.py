@@ -5,6 +5,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_MODEL = "gpt-5.4-mini"
+DEFAULT_TIMEOUT_S = 90.0
+
+# Single source of truth for supported variables; used by load_config() and `risky --help`.
+ENV_VARS: list[tuple[str, str]] = [
+    ("OPENAI_API_KEY", "OpenAI API key (required)"),
+    ("RISKY_MODEL", f"model used by all agents (default: {DEFAULT_MODEL})"),
+    ("RISKY_TIMEOUT", f"per-request timeout in seconds (default: {DEFAULT_TIMEOUT_S:g})"),
+]
 
 
 class ConfigError(RuntimeError):
@@ -38,5 +46,5 @@ def load_config() -> Config:
     return Config(
         api_key=api_key,
         model=os.environ.get("RISKY_MODEL", DEFAULT_MODEL),
-        timeout_s=float(os.environ.get("RISKY_TIMEOUT", "90")),
+        timeout_s=float(os.environ.get("RISKY_TIMEOUT", DEFAULT_TIMEOUT_S)),
     )

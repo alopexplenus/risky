@@ -47,8 +47,10 @@ You need [uv](https://docs.astral.sh/uv/) and an OpenAI API key.
 
 ```sh
 uv sync
-echo 'OPENAI_API_KEY=sk-...' > .env   # .env is git-ignored
+cp .env.example .env   # then set OPENAI_API_KEY; .env is git-ignored
 ```
+
+Configuration is read from environment variables. A `.env` file in the working directory is loaded too, but variables already set in the environment take precedence. `.env.example` lists them all; `uv run risky --help` shows the same list.
 
 | Variable | Default | Purpose |
 |---|---|---|

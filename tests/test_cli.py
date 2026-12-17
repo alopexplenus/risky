@@ -1,6 +1,9 @@
 import io
 
+import pytest
+
 from risky.cli import main, read_question
+from risky.config import ENV_VARS
 
 
 class FakeStdin(io.StringIO):
@@ -61,3 +64,12 @@ def test_verbose_logs_to_stderr_not_stdout(capsys):
     assert code == 0
     assert out == "ANSWER:q\n"
     assert "question" in capsys.readouterr().err
+
+
+def test_help_lists_every_env_var(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+    assert exc.value.code == 0
+    out = capsys.readouterr().out
+    for name, _ in ENV_VARS:
+        assert name in out

@@ -10,6 +10,7 @@ import sys
 from collections.abc import Callable
 from typing import TextIO
 
+from risky.config import ENV_VARS
 from risky.orchestrator import analyze
 
 log = logging.getLogger("risky")
@@ -17,10 +18,23 @@ log = logging.getLogger("risky")
 MAX_QUESTION_CHARS = 4000  # guards cost and context size; a risk question is a few sentences
 
 
+def help_epilog() -> str:
+    width = max(len(name) for name, _ in ENV_VARS)
+    env = "\n".join(f"  {name:<{width}}  {desc}" for name, desc in ENV_VARS)
+    return (
+        f"environment variables (also read from ./.env; real environment wins):\n{env}\n\n"
+        "exit codes:\n  0  success (or question out of scope)\n  1  runtime error\n  2  usage error\n\n"
+        'examples:\n  risky "What are the risks of moving our CI to self-hosted runners?"\n'
+        '  echo "..." | risky --verbose > report.md'
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="risky",
         description="Answer a business question with a structured multi-agent risk analysis.",
+        epilog=help_epilog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "question",
